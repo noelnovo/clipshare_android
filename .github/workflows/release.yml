@@ -55,13 +55,16 @@ jobs:
         if: steps.merge.outputs.skip == 'false'
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "Keystore size: $(wc -c < "$RUNNER_TEMP/release.keystore") bytes"
+          echo "Keystore type: $(file "$RUNNER_TEMP/release.keystore")"
+          echo "First bytes: $(xxd "$RUNNER_TEMP/release.keystore" | head -3)"
           keytool -importkeystore \
             -srckeystore "$RUNNER_TEMP/release.keystore" \
             -destkeystore "$RUNNER_TEMP/release.jks" \
             -deststoretype JKS \
             -deststorepass "$KEYSTORE_PASSWORD" \
             -srcstorepass "$KEYSTORE_PASSWORD" \
-            -noprompt 2>/dev/null \
+            -noprompt \
             && echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV" \
             || echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
         env:
