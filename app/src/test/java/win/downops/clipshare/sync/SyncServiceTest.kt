@@ -84,7 +84,8 @@ class SyncServiceTest {
 
         val text = "hello from daemon"
         SyncEvents(ctx).receive(
-            Protocol.Clipboard(text = text, image = null, mime = null, from = "downops")
+            Protocol.Clipboard(text = text, image = null, mime = null, from = "downops"),
+            deviceName = "this-device",
         )
 
         // Received bytes are recorded in the dedup: capture paths must not

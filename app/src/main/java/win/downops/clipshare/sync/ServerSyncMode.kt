@@ -3,6 +3,7 @@ package win.downops.clipshare.sync
 import android.content.Context
 import win.downops.clipshare.certs.ServerCertManager
 import win.downops.clipshare.discover.DiscoveryAdvertiser
+import win.downops.clipshare.discover.WifiDirectManager
 import win.downops.clipshare.logs.Log
 import win.downops.clipshare.settings.Prefs
 import win.downops.clipshare.state.AppState
@@ -21,6 +22,7 @@ class ServerSyncMode(
 
     private var wsServer: WsServer? = null
     private var advertiser: DiscoveryAdvertiser? = null
+    private var wifiDirect: WifiDirectManager? = null
 
     override fun start() {
         startServerMode()
@@ -31,6 +33,8 @@ class ServerSyncMode(
         wsServer = null
         advertiser?.stop()
         advertiser = null
+        wifiDirect?.stop()
+        wifiDirect = null
     }
 
     private fun startServerMode() {
@@ -76,7 +80,7 @@ class ServerSyncMode(
             trustStore = trustStore,
             serverToken = Prefs.serverToken(context),
             onReceived = { from, clip ->
-                events.receive(clip)
+                events.receive(clip, Prefs.deviceName(context))
                 broadcastReceived(clip, skipFrom = from)
             },
             onClientChange = { count ->
@@ -96,12 +100,20 @@ class ServerSyncMode(
         val adv = DiscoveryAdvertiser(context, beaconPort)
         advertiser = adv
         adv.start(Prefs.deviceName(context), port, tls)
+
+        if (Prefs.wifiDirectEnabled(context)) {
+            val wd = WifiDirectManager(context)
+            wd.onGroupFormed = { ip -> AppState.onWifiDirectGroupFormed(ip) }
+            wd.onGroupRemoved = { AppState.onWifiDirectGroupRemoved() }
+            wd.start(Prefs.deviceName(context))
+            wifiDirect = wd
+        }
     }
 
     /** Broadcast a just-received clipboard item to every other connected client. */
     private fun broadcastReceived(clip: Protocol.Clipboard, skipFrom: String) {
         val server = wsServer ?: return
-        val from = Prefs.deviceName(context)
+        val from = clip.from.ifBlank { Prefs.deviceName(context) }
         clip.text?.let { server.broadcast(it, from, skipFrom) }
         clip.image?.let { server.broadcastImage(it, clip.mime ?: Constants.Mime.IMAGE_PNG, from, skipFrom) }
     }

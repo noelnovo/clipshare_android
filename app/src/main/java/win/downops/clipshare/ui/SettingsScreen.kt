@@ -62,6 +62,8 @@ import win.downops.clipshare.settings.ValidationResult
 import win.downops.clipshare.settings.WhitelistEntry
 import win.downops.clipshare.state.AppState
 import win.downops.clipshare.util.Constants
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.AssistChip
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,6 +105,11 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
     var showClientCertQr by rememberSaveable { mutableStateOf(false) }
     var showClientCertWarning by rememberSaveable { mutableStateOf(false) }
     var pendingBackAfterWarning by rememberSaveable { mutableStateOf(false) }
+
+    // WiFi Direct
+    var wifiDirectEnabled by rememberSaveable { mutableStateOf(Prefs.wifiDirectEnabled(context)) }
+    var showPairPcDialog by rememberSaveable { mutableStateOf(false) }
+    val wifiDirectIp by AppState.wifiDirectIp.collectAsState()
 
     var settingsTab by rememberSaveable { mutableStateOf(0) }
 
@@ -180,6 +187,7 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
         Prefs.setTlsEnabled(context, tlsEnabled)
         Prefs.setVerifyHostname(context, verifyHostname)
         Prefs.setLogsEnabled(context, logsEnabled)
+        Prefs.setWifiDirectEnabled(context, wifiDirectEnabled)
         Prefs.setConnectionMode(context, mode)
         Prefs.setIpVersion(context, ipVersion)
         Prefs.setWhitelist(context, whitelist.toList())
@@ -436,6 +444,31 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
                     onClick = { showClientCertQr = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Show client secret") }
+
+                // WiFi Direct
+                SettingsSectionTitle("WiFi Direct")
+                SwitchRow(
+                    title = "Enable P2P group",
+                    subtitle = "Creates a Wi-Fi Direct group so the PC server can connect without a router.",
+                    checked = wifiDirectEnabled,
+                    onCheckedChange = { wifiDirectEnabled = it },
+                    testTag = "wifi_direct",
+                )
+                if (wifiDirectIp != null) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("P2P group active · $wifiDirectIp") },
+                    )
+                }
+                Text(
+                    "PC connects via wifi_direct.role = \"client\" in config.toml.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = { showPairPcDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Pair PC") }
             }
         } else {
             Column(
@@ -625,6 +658,13 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
         )
     }
 
+    if (showPairPcDialog) {
+        PairPcDialog(
+            context = context,
+            onDismiss = { showPairPcDialog = false },
+        )
+    }
+
     if (showClientCertWarning) {
         ClientCertRetentionWarningDialog(
             context = context,
@@ -703,6 +743,68 @@ private fun ClientCertRetentionWarningDialog(context: Context, onDismiss: () -> 
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("OK") }
+        },
+    )
+}
+
+@Composable
+private fun PairPcDialog(context: Context, onDismiss: () -> Unit) {
+    var pcName by remember { mutableStateOf("desktop") }
+    var shared by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pair PC") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Issue a client certificate for a PC. Share the bundle so the PC server can " +
+                        "authenticate over Wi-Fi Direct.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = pcName,
+                    onValueChange = { pcName = it },
+                    label = { Text("PC name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (shared) {
+                    Text(
+                        "Bundle shared. On the PC, decode the JSON and configure:\n" +
+                            "wifi_direct.role = \"client\"\nclient_ca / client_cert / client_key",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val name = pcName.trim().ifBlank { "desktop" }
+                val result = ServerCertManager.issueClientCertificate(context, name)
+                if (result != null) {
+                    val (keyDer, certDer, caDer) = result
+                    val json = buildString {
+                        append("{")
+                        append("\"ca\":\"${android.util.Base64.encodeToString(caDer, android.util.Base64.NO_WRAP)}\",")
+                        append("\"cert\":\"${android.util.Base64.encodeToString(certDer, android.util.Base64.NO_WRAP)}\",")
+                        append("\"key\":\"${android.util.Base64.encodeToString(keyDer, android.util.Base64.NO_WRAP)}\"")
+                        append("}")
+                    }
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_TEXT, json)
+                        putExtra(Intent.EXTRA_SUBJECT, "ClipShare PC pairing bundle for $name")
+                    }
+                    context.startActivity(Intent.createChooser(intent, "Share pairing bundle"))
+                    shared = true
+                } else {
+                    Toast.makeText(context, "Generate server certificate first", Toast.LENGTH_LONG).show()
+                }
+            }) { Text("Share bundle") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
         },
     )
 }

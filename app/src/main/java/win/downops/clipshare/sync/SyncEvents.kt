@@ -25,7 +25,11 @@ import win.downops.clipshare.ws.Protocol
  */
 class SyncEvents(private val context: Context) {
 
-    fun receive(clip: Protocol.Clipboard) {
+    fun receive(clip: Protocol.Clipboard, deviceName: String) {
+        if (clip.from.isNotBlank() && clip.from == deviceName) {
+            Log.d("SyncService", "clipboard from self (${clip.from}), ignored")
+            return
+        }
         val image = clip.image
         if (image != null) {
             Log.i("SyncService", "received ${image.size} byte ${clip.mime ?: "image"}")

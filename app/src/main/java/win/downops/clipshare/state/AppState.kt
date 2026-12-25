@@ -68,12 +68,23 @@ object AppState {
     @Volatile
     var appInForeground = false
 
+    private val _wifiDirectIp = MutableStateFlow<String?>(null)
+    val wifiDirectIp: StateFlow<String?> = _wifiDirectIp.asStateFlow()
+
     private val _accessibilityConnected = MutableStateFlow(false)
 
     /** True while the accessibility service reports itself connected. This can
      * differ from the system setting (an app update silently drops the binding),
      * so the UI can warn when capture is expected but not actually running. */
     val accessibilityConnected: StateFlow<Boolean> = _accessibilityConnected.asStateFlow()
+
+    fun onWifiDirectGroupFormed(ip: String) {
+        _wifiDirectIp.value = ip
+    }
+
+    fun onWifiDirectGroupRemoved() {
+        _wifiDirectIp.value = null
+    }
 
     fun onAccessibilityConnected() {
         _accessibilityConnected.value = true
@@ -126,6 +137,7 @@ object AppState {
         _serverName.value = null
         _connectedIp.value = null
         _serverClientCount.value = 0
+        _wifiDirectIp.value = null
         _status.value = "Stopped"
         Log.i("AppState", "service stopped")
     }
@@ -253,6 +265,7 @@ object AppState {
         _serverName.value = null
         _connectedIp.value = null
         _serverClientCount.value = 0
+        _wifiDirectIp.value = null
         _history.value = emptyList()
         _lastError.value = null
         _discovered.value = emptyList()

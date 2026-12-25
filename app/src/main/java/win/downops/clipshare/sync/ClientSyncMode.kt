@@ -221,7 +221,7 @@ class ClientSyncMode(
             },
             onClipboard = clip@{ clip ->
                 synchronized(lock) { if (ws !== socket) return@clip }
-                events.receive(clip)
+                events.receive(clip, Prefs.deviceName(context))
             },
             onDisconnected = disc@{ reason ->
                 synchronized(lock) {
