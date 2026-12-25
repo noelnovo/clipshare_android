@@ -147,7 +147,7 @@ class ServerSyncMode(
     /** Broadcast a just-received clipboard item to every other connected client. */
     private fun broadcastReceived(clip: Protocol.Clipboard, skipFrom: String) {
         val server = wsServer ?: return
-        val from = Prefs.deviceName(context)
+        val from = clip.from.ifBlank { Prefs.deviceName(context) }
         clip.text?.let { server.broadcast(it, from, skipFrom) }
         clip.image?.let { server.broadcastImage(it, clip.mime ?: Constants.Mime.IMAGE_PNG, from, skipFrom) }
     }

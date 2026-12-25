@@ -19,7 +19,7 @@ jobs:
       - name: Extract version from Constants.kt
         id: file_version
         run: |
-          VERSION=$(grep 'const val VERSION' app/src/main/java/com/clipshare/app/util/Constants.kt | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION=$(grep 'const val VERSION' app/src/main/java/win/downops/clipshare/util/Constants.kt | sed -E 's/.*"([^"]+)".*/\1/')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Version in Constants.kt: $VERSION"
 

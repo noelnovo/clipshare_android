@@ -13,8 +13,6 @@ fun readAppVersion(): String {
 
 val releaseVersionName: String = (project.findProperty("versionName") as String?) ?: readAppVersion()
 
-val releaseKeystorePath: String? = System.getenv("RELEASE_KEYSTORE_PATH")
-
 android {
     namespace = "win.downops.clipshare"
     compileSdk = 36
@@ -31,14 +29,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (releaseKeystorePath != null) {
-                signingConfig = signingConfigs.create("release") {
-                    storeFile = file(releaseKeystorePath)
-                    storePassword = System.getenv("KEYSTORE_PASSWORD")
-                    keyAlias = System.getenv("KEY_ALIAS")
-                    keyPassword = System.getenv("KEY_PASSWORD")
-                }
-            }
+            // Built unsigned; the release workflow signs it with ci/sign-apk.sh.
         }
     }
 
