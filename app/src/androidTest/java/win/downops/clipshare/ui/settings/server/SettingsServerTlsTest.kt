@@ -17,7 +17,7 @@ class SettingsServerTlsTest : SettingsBaseTest() {
     fun showsServerTlsSwitch() {
         settings.switchToServerMode()
 
-        settings.assertTextDisplayedAfterScroll("Regenerate cert")
+        settings.assertTextDisplayedAfterScroll("Regenerate certificate")
     }
 
     @Test

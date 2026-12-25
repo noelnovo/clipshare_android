@@ -18,6 +18,7 @@ class SettingsTabsTest : SettingsBaseTest() {
 
     @Test
     fun serverBindAddressIsOnlyOnAdvancedTab() {
+        settings.switchToServerMode()
         settings.assertTextDoesNotExist("Bind address")
 
         settings.openAdvancedTab()
@@ -25,9 +26,9 @@ class SettingsTabsTest : SettingsBaseTest() {
     }
 
     @Test
-    fun advancedTabShowsClientAndServerSections() {
+    fun advancedTabHidesServerSectionInClientMode() {
         settings.openAdvancedTab()
         settings.assertTextDisplayed("Clipboard poll interval (ms)")
-        settings.assertTextDisplayedAfterScroll("Bind address")
+        settings.assertTextDoesNotExist("Bind address")
     }
 }

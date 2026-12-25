@@ -9,16 +9,15 @@ import win.downops.clipshare.ui.settings.SettingsBaseTest
 class SettingsModeSwitchTest : SettingsBaseTest() {
 
     @Test
-    fun sectionsAreAlwaysVisibleRegardlessOfMode() {
+    fun onlyTheSelectedModeSectionIsVisible() {
         settings.switchToServerMode()
-        // Client sections are not hidden in server mode anymore.
-        settings.assertTextDisplayed("Server (IP or hostname)")
-        settings.assertTextDisplayedAfterScroll("Regenerate cert")
+        settings.assertTextDoesNotExist("Server (IP or hostname)")
+        settings.assertTextDisplayedAfterScroll("Server token (optional)")
+        settings.assertTextDisplayedAfterScroll("Regenerate certificate")
 
         settings.switchToClientMode()
         settings.assertTextDisplayedAfterScroll("Server (IP or hostname)")
-        // Server sections are not hidden in client mode anymore.
-        settings.assertTextDisplayedAfterScroll("Server token (optional)")
-        settings.assertTextDisplayedAfterScroll("Regenerate cert")
+        settings.assertTextDoesNotExist("Server token (optional)")
+        settings.assertTextDoesNotExist("Regenerate certificate")
     }
 }
