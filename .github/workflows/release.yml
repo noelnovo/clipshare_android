@@ -3,6 +3,11 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g. 1.1.0)'
+        required: true
 
 permissions:
   contents: write
@@ -19,8 +24,17 @@ jobs:
       - name: Check merge source is release/*
         id: merge
         run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "Releasing version ${{ github.event.inputs.version }} (manual dispatch)"
+            exit 0
+          fi
           MESSAGE=$(git log -1 --format=%s "$GITHUB_SHA")
-          VERSION=$(printf '%s' "$MESSAGE" | sed -nE "s/^Merge branch 'release\/([^']+)' into main$/\1/p; s/^Merge pull request #[0-9]+ from [^ ]*\/release\/([^ ]+)$/\1/p")
+          VERSION=$(printf '%s' "$MESSAGE" | sed -nE \
+            "s/^Merge branch 'release\/([^']+)' into main$/\1/p; \
+             s/^Merge pull request #[0-9]+ from [^ ]*\/release\/([^ ]+)$/\1/p; \
+             s/^release: v([0-9]+\.[0-9]+\.[0-9]+[-a-z.0-9]*).*/\1/p")
           if [ -z "$VERSION" ]; then
             echo "Skipping: push to main did not come from a release/* merge"
             echo "skip=true" >> "$GITHUB_OUTPUT"
