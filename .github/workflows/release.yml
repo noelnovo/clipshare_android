@@ -55,9 +55,18 @@ jobs:
         if: steps.merge.outputs.skip == 'false'
         run: |
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          keytool -importkeystore \
+            -srckeystore "$RUNNER_TEMP/release.keystore" \
+            -destkeystore "$RUNNER_TEMP/release.jks" \
+            -deststoretype JKS \
+            -deststorepass "$KEYSTORE_PASSWORD" \
+            -srcstorepass "$KEYSTORE_PASSWORD" \
+            -noprompt 2>/dev/null \
+            && echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV" \
+            || echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
 
       - name: Build release APK
         if: steps.merge.outputs.skip == 'false'
