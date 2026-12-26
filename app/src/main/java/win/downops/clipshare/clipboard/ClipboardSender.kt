@@ -78,8 +78,8 @@ object ClipboardSender {
     }
 
     private fun connected(): SyncService? {
-        if (!AppState.connected.value) {
-            Log.d("Clipboard", "not connected, skipping")
+        if (!AppState.hasActivePeers) {
+            Log.d("Clipboard", "no active peers, skipping")
             return null
         }
         return AppState.service

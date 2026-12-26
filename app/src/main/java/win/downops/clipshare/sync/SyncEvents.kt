@@ -36,15 +36,13 @@ class SyncEvents(private val context: Context) {
             ClipboardDedup.markRemoteWritten(image)
             val entry = AppState.onReceivedImage(context, image, mime, clip.from)
             setClipboardFromHistory(entry, mime)
-        } else {
-            val text = clip.text
-            if (text != null) {
-                Log.i("SyncService", "received ${text.length} chars")
-                ClipboardDedup.markRemoteWritten(text.toByteArray(Charsets.UTF_8))
-                writeClipboard(text)
-                AppState.onReceived(context, text, clip.from)
-            }
+            return
         }
+        val text = clip.text ?: return
+        Log.i("SyncService", "received ${text.length} chars")
+        ClipboardDedup.markRemoteWritten(text.toByteArray(Charsets.UTF_8))
+        writeClipboard(text)
+        AppState.onReceived(context, text, clip.from)
     }
 
     fun updateNotification(text: String) {

@@ -444,10 +444,6 @@ class ClientSyncMode(
         }
     }
 
-    private companion object {
-        const val P2P_MAX_FAILURES = 5
-    }
-
     private fun whitelistNameMatches(name: String): Boolean {
         val host = currentHost ?: return false
         val entry = Prefs.whitelist(context).firstOrNull { HostUtil.normalize(it.ip) == host }
@@ -481,5 +477,9 @@ class ClientSyncMode(
         val ok = socket.sendImage(bytes, mime, Prefs.deviceName(context))
         SyncSend.image(context, mime, bytes, ok)
         return ok
+    }
+
+    private companion object {
+        const val P2P_MAX_FAILURES = 5
     }
 }
