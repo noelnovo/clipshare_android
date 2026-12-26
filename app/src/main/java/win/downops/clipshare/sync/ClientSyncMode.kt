@@ -179,6 +179,13 @@ class ClientSyncMode(
         // A filled manual host wins: only fall back to discovery once it is
         // unreachable or not configured.
         if (manualActive) return
+        // Stay on the current connection when a different server is discovered.
+        // switchTo() handles explicit user-initiated switches; discovery only
+        // fills the first gap (ws == null) or rebinds the same endpoint.
+        synchronized(lock) {
+            val norm = HostUtil.normalize(host)
+            if (ws != null && (currentHost != norm || currentPort != port || currentTls != tls)) return
+        }
         connectTo(
             host,
             port,
