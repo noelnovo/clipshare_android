@@ -160,6 +160,6 @@ object Constants {
     }
 
     object App {
-        const val VERSION = "1.2.0-alpha"
+        const val VERSION = "1.2.1-alpha"
     }
 }
