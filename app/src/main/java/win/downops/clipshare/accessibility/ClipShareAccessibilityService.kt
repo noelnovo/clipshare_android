@@ -102,6 +102,7 @@ class ClipShareAccessibilityService : AccessibilityService() {
     @Synchronized
     private fun onCopySignal() {
         if (AppState.appInForeground) return
+        if (!AppState.hasActivePeers) return
         val now = System.currentTimeMillis()
         if (now - lastCopyAt < COPY_COOLDOWN_MS) return
         lastCopyAt = now

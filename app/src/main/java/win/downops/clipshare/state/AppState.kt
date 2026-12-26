@@ -96,6 +96,16 @@ object AppState {
     @Volatile
     var appInForeground = false
 
+    /**
+     * True when there is at least one peer to send clipboard content to.
+     * In client mode this means the WebSocket connection is up.
+     * In server mode this means at least one client is connected — the server
+     * being "running" is not enough, as nobody would receive the content yet.
+     */
+    val hasActivePeers: Boolean
+        get() = _connected.value &&
+            (_appMode.value != Prefs.APP_MODE_SERVER || _serverClientCount.value > 0)
+
     private val _accessibilityConnected = MutableStateFlow(false)
 
     /** True while the accessibility service reports itself connected. This can

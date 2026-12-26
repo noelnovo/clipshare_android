@@ -7,6 +7,7 @@ import android.os.Looper
 import win.downops.clipshare.clipboard.ClipboardSender
 import win.downops.clipshare.clipboard.ClipboardWriter
 import win.downops.clipshare.logs.Log
+import win.downops.clipshare.state.AppState
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -48,6 +49,11 @@ class ClipboardReadActivity : Activity() {
     private fun readAndFinish() {
         if (!handled.compareAndSet(false, true)) return
         handler.removeCallbacks(timeout)
+        if (!AppState.hasActivePeers) {
+            Log.d("Capture", "no active peers, skipping clipboard read")
+            finishWithoutAnimation()
+            return
+        }
         val cm = ClipboardWriter.manager(this)
         val payload = ClipboardSender.payloadOf(this, cm.primaryClip)
         if (payload != null) {
