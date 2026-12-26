@@ -1,4 +1,4 @@
-# ClipShare connection scenarios
+# Ways to connect a phone
 
 ClipShare uses a client/server WebSocket protocol over either a LAN or a
 Wi-Fi Direct link. The link itself is bidirectional, but ClipShare still needs

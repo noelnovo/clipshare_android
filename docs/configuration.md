@@ -1,4 +1,4 @@
-# ClipShare configuration
+# Android configuration
 
 This document explains every setting in the ClipShare Android app and the behavior behind it.
 
