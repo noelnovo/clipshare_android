@@ -1,0 +1,22 @@
+package dev.noelnovo.clipshare.history.text
+
+import android.content.Context
+import dev.noelnovo.clipshare.clipboard.ClipboardWriter
+import dev.noelnovo.clipshare.history.ClipItem
+import dev.noelnovo.clipshare.history.HistoryEntry
+import dev.noelnovo.clipshare.history.HistoryEntryProcessor
+import dev.noelnovo.clipshare.util.Constants
+
+/**
+ * Copies the text payload of a history entry back to the clipboard.
+ */
+object TextHistoryProcessor : HistoryEntryProcessor {
+
+    override fun copyToClipboard(context: Context, entry: HistoryEntry): Boolean {
+        val clip = entry.clip as? ClipItem.Text ?: return false
+        // Use the internal label so clipboard listeners do not push this copy
+        // back to peers or append a duplicate history entry.
+        ClipboardWriter.writeText(context, Constants.Clipboard.INTERNAL_CLIP_LABEL, clip.text)
+        return true
+    }
+}

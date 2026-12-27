@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          FILE_VERSION=$(sed -nE 's/.*const val VERSION = "([^"]+)".*/\1/p' app/src/main/java/win/downops/clipshare/util/Constants.kt)
+          FILE_VERSION=$(sed -nE 's/.*const val VERSION = "([^"]+)".*/\1/p' app/src/main/java/dev/noelnovo/clipshare/util/Constants.kt)
           if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]{1,2})\.([0-9]{1,2})(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::Tag $GITHUB_REF_NAME is not a valid version"; exit 1
           fi

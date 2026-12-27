@@ -6,7 +6,7 @@ plugins {
 val releaseVersionCode: Int = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 9
 
 fun readAppVersion(): String {
-    val constantsFile = file("src/main/java/win/downops/clipshare/util/Constants.kt")
+    val constantsFile = file("src/main/java/dev.noelnovo.clipshare/util/Constants.kt")
     val match = Regex("""const val VERSION = "([^"]+)"""").find(constantsFile.readText())
     return match?.groupValues?.get(1) ?: "0.1.0"
 }
@@ -14,11 +14,11 @@ fun readAppVersion(): String {
 val releaseVersionName: String = (project.findProperty("versionName") as String?) ?: readAppVersion()
 
 android {
-    namespace = "win.downops.clipshare"
+    namespace = "dev.noelnovo.clipshare"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "win.downops.clipshare"
+        applicationId = "dev.noelnovo.clipshare"
         minSdk = 26
         targetSdk = 36
         versionCode = releaseVersionCode
