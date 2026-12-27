@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  # Public fingerprint of the ClipShare signing certificate. Android only installs
+  # Public fingerprint of the Plusboard signing certificate. Android only installs
   # updates signed with the same key, so a build signed with any other key fails.
   APK_CERT_SHA256: d2259033e25a807791bb17e04b99da56cf086fce97395ffda3811b9dd19516a7
 
@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          FILE_VERSION=$(sed -nE 's/.*const val VERSION = "([^"]+)".*/\1/p' app/src/main/java/win/downops/clipshare/util/Constants.kt)
+          FILE_VERSION=$(sed -nE 's/.*const val VERSION = "([^"]+)".*/\1/p' app/src/main/java/dev/noelnovo/plusboard/util/Constants.kt)
           if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]{1,2})\.([0-9]{1,2})(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::Tag $GITHUB_REF_NAME is not a valid version"; exit 1
           fi
@@ -98,18 +98,18 @@ jobs:
           path: unsigned
 
       - name: Sign APK
-        run: ./ci/with-signing-key.sh ./ci/sign-apk.sh unsigned/app-release-unsigned.apk "dist/clipshare-$VERSION.apk"
+        run: ./ci/with-signing-key.sh ./ci/sign-apk.sh unsigned/app-release-unsigned.apk "dist/plusboard-$VERSION.apk"
 
       - name: Publish GitHub release
         run: |
           set -euo pipefail
-          (cd dist && sha256sum "clipshare-$VERSION.apk" > checksums.txt)
+          (cd dist && sha256sum "plusboard-$VERSION.apk" > checksums.txt)
           # Drop the front matter used by the website.
           awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {f=0; next} !f' "docs/releases/$VERSION.md" > notes.md
           PRERELEASE=()
           if [[ "$VERSION" == *-* ]]; then PRERELEASE=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" "dist/clipshare-$VERSION.apk" dist/checksums.txt \
+          gh release create "$GITHUB_REF_NAME" "dist/plusboard-$VERSION.apk" dist/checksums.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "ClipShare $GITHUB_REF_NAME" --notes-file notes.md --generate-notes "${PRERELEASE[@]}"
+            --title "Plusboard $GITHUB_REF_NAME" --notes-file notes.md --generate-notes "${PRERELEASE[@]}"
         env:
           GH_TOKEN: ${{ github.token }}

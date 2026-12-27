@@ -1,7 +1,7 @@
 # Ways to connect a phone
 
-ClipShare uses a client/server WebSocket protocol over either a LAN or a
-Wi-Fi Direct link. The link itself is bidirectional, but ClipShare still needs
+Plusboard uses a client/server WebSocket protocol over either a LAN or a
+Wi-Fi Direct link. The link itself is bidirectional, but Plusboard still needs
 one endpoint listening as the **Server** and another initiating as the
 **Client**. After the WebSocket opens, both sides can send clipboard data.
 
@@ -13,11 +13,11 @@ one endpoint listening as the **Server** and another initiating as the
 
 ## Android Client → Windows server over Wi-Fi Direct
 
-1. On Windows, run the ClipShare daemon. Version 2.2.0 and later advertises a
+1. On Windows, run the Plusboard daemon. Version 2.2.0 and later advertises a
    Wi-Fi Direct group-owner peer; the WebSocket listener is on port `40403`.
 2. On the Pixel, enable the Wi-Fi radio while leaving mobile data enabled. Do
    not join a Wi-Fi access point for the direct-link test.
-3. In ClipShare **Settings → Client**, select **Client**, leave **Server (IP or
+3. In Plusboard **Settings → Client**, select **Client**, leave **Server (IP or
    hostname)** blank, set port `40403`, and enable **Wi-Fi Direct**. The peer
    name can be blank when only the Windows PC is nearby; it is used to select
    the right peer if several are found.
@@ -27,7 +27,7 @@ one endpoint listening as the **Server** and another initiating as the
 Windows and Android must use the same TLS setting. For a secure setup, follow
 the mTLS steps below before connecting. On a fresh Windows installer install,
 the installer creates a server CA/certificate and a client QR at
-`%APPDATA%\clipshare\certs\android-client.png`. Upgrades preserve an existing
+`%APPDATA%\plusboard\certs\android-client.png`. Upgrades preserve an existing
 config and do not switch TLS on automatically.
 
 ## Android Client → Linux server over Wi-Fi Direct
@@ -62,7 +62,7 @@ LAN connections when enabled.
 The client can send text to the server, and the server can broadcast clipboard
 updates back to connected clients. For a plaintext test, leave both Server TLS
 and Client TLS off and use a LAN. The Android app refuses a Wi-Fi Direct
-ClipShare connection without mTLS.
+Plusboard connection without mTLS.
 
 ## Android Server with desktop clients
 

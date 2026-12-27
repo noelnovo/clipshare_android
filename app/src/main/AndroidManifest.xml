@@ -22,14 +22,14 @@
         android:icon="@drawable/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.ClipShare"
+        android:theme="@style/Theme.Plusboard"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.ClipShare">
+            android:theme="@style/Theme.Plusboard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -42,7 +42,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.ClipShare.Translucent" />
+            android:theme="@style/Theme.Plusboard.Translucent" />
 
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
@@ -67,7 +67,7 @@
         </service>
 
         <service
-            android:name=".accessibility.ClipShareAccessibilityService"
+            android:name=".accessibility.PlusboardAccessibilityService"
             android:exported="true"
             android:label="@string/accessibility_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

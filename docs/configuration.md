@@ -1,6 +1,6 @@
 # Android configuration
 
-This document explains every setting in the ClipShare Android app and the behavior behind it.
+This document explains every setting in the Plusboard Android app and the behavior behind it.
 
 The app works in one of two roles — **Client** or **Server** — chosen in
 **Settings → General → App mode**. All settings sections (**General**, **Client**, **Server**,
@@ -15,17 +15,17 @@ Devices advertise themselves and are discovered over your LAN using two mechanis
 
 | Mechanism | Defaults |
 | --- | --- |
-| mDNS | service type `_clipshare._tcp` |
+| mDNS | service type `_plusboard._tcp` |
 | UDP beacons | broadcast to `255.255.255.255:40404` every ~1 s |
 | Server listen port | `40403` (`ws://<host>:40403/ws`) |
 
 When **Wi-Fi Direct** is enabled in Settings, Android first searches for
-ClipShare's Android P2P service and then can search for a Windows Wi-Fi Direct
+Plusboard's Android P2P service and then can search for a Windows Wi-Fi Direct
 peer. If exactly one peer is visible, the app selects it automatically; if
 several are visible, enter the Windows computer name (run `hostname` on Windows)
 in Client settings to select the intended peer. Connecting forms a direct
 WPA2-protected group; the Pixel can keep mobile data as its internet connection
-while ClipShare sends clipboard traffic over the P2P link. Android may request
+while Plusboard sends clipboard traffic over the P2P link. Android may request
 Nearby devices permission (and location permission/location services on older
 Android versions). LAN discovery remains available independently.
 
@@ -75,9 +75,9 @@ Wi-Fi Direct is always mutual TLS. There is no plaintext P2P option. To connect 
 import its certificate/key bundle (QR or `.p12`) under **Trusted Certificates/Keys** and give it a
 name. Host identity sharing (**This device as host**) is available in **Server** mode; the
 Wi-Fi Direct host reuses the same certificate.
-The peer list hides Wi-Fi Direct printer/display categories that cannot speak ClipShare.
+The peer list hides Wi-Fi Direct printer/display categories that cannot speak Plusboard.
 
-> The host/wait state is useful for receiving data: leave the app running and another ClipShare
+> The host/wait state is useful for receiving data: leave the app running and another Plusboard
 > device can join it. Tap a nearby device when you want to initiate the connection instead.
 > Clipboard sync remains bidirectional in both states.
 
@@ -119,7 +119,7 @@ host's CA. A CA certificate alone is not a client identity.
 
 ### Client certificates
 
-`.p12` bundles (exported by the desktop daemon's `clipshare cert export`, or received from an
+`.p12` bundles (exported by the desktop daemon's `plusboard cert export`, or received from an
 Android server's client-cert QR). Every imported certificate is offered during the TLS handshake,
 so the server can select the one signed by its own CA (mutual TLS). The CA inside a `.p12` is
 trusted automatically — there is no separate "trusted CA" list to maintain.
@@ -171,7 +171,7 @@ Certificate management:
   certificate** installs the client certificate **and** trusts this server's CA in one step. Each tap
   issues a new key.
 
-> The server-side certificate password is fixed (`clipshare`) and used only to protect the local
+> The server-side certificate password is fixed (`plusboard`) and used only to protect the local
 > PKCS#12 store; it is not a connection credential.
 
 ### Client certificate retention
@@ -194,10 +194,10 @@ connect. Host identity sharing is available in **Server** mode.
 1. On the server, create a CA, server identity, and client identity; share the client QR or `.p12`:
 
    ```sh
-   clipshare cert init
-   clipshare cert issue --name desktop --type server
-   clipshare cert issue --name pixel-9 --type client
-   clipshare cert qr --name pixel-9 --type client --out pixel-9-client.png
+   plusboard cert init
+   plusboard cert issue --name desktop --type server
+   plusboard cert issue --name pixel-9 --type client
+   plusboard cert qr --name pixel-9 --type client --out pixel-9-client.png
    ```
 
 2. Enable `[wifi_direct] role = "host"` and `[tls] enabled = true`,
@@ -306,7 +306,7 @@ settings) to let the app's accessibility service capture copies made in other ap
   to polling the clipboard periodically (~0.7 s), which also covers images.
 
 In both cases the service only pushes when the sync service is connected, and it skips while the
-ClipShare app itself is in the foreground (the built-in foreground watcher already covers that).
+Plusboard app itself is in the foreground (the built-in foreground watcher already covers that).
 Deduplication is shared between the foreground watcher and the accessibility service, so the same
 text is never sent twice when the app moves between foreground and background.
 
@@ -326,9 +326,9 @@ stops working.
 
 ## Quick Settings tile & notification
 
-- Add the **ClipShare** tile to the notification shade to start/stop sync without opening the app.
+- Add the **Plusboard** tile to the notification shade to start/stop sync without opening the app.
   The tile shows **Connected** / **Idle** state.
-- The foreground service posts an ongoing notification ("ClipShare sync"). It reflects the current
+- The foreground service posts an ongoing notification ("Plusboard sync"). It reflects the current
   state: connecting, connected, reconnecting, server running with N clients, etc. Android shows the
   notification while the service runs; it is required for background operation.
 
@@ -358,7 +358,7 @@ stops working.
 | App mode | Client |
 | Server port | 40403 |
 | Beacon port | 40404 |
-| mDNS service | `_clipshare._tcp` |
+| mDNS service | `_plusboard._tcp` |
 | Discovery | on |
 | Connection mode | Discover |
 | TLS (wss) | off |

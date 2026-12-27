@@ -1,8 +1,8 @@
-# ClipShare (Android)
+# Plusboard (Android)
 
-ClipShare keeps your clipboard in sync across devices on your local network. It speaks a simple
-JSON-over-WebSocket protocol and can interoperate with the ClipShare Go desktop daemon or with
-other ClipShare Android devices.
+Plusboard keeps your clipboard in sync across devices on your local network. It speaks a simple
+JSON-over-WebSocket protocol and can interoperate with the Plusboard Go desktop daemon or with
+other Plusboard Android devices.
 
 See [`docs/connection-scenarios.md`](docs/connection-scenarios.md) for the
 Windows/Linux/Android pairing matrix and mTLS setup steps.
@@ -20,7 +20,7 @@ text and images alike. The app runs a foreground service so it keeps working in 
 an optional accessibility service lets it capture copies made in *other* apps while the phone is
 not in the foreground.
 
-Discovery works automatically over your LAN using mDNS (`_clipshare._tcp`) and UDP beacon
+Discovery works automatically over your LAN using mDNS (`_plusboard._tcp`) and UDP beacon
 announcements, so there is normally no IP address to type in. Wi-Fi Direct can also be enabled for
 direct sharing without a router. The app supports Android-to-Android and Android Client to Windows
 Wi-Fi Direct group-owner connections. See [connection scenarios](docs/connection-scenarios.md).
@@ -68,7 +68,7 @@ desktop daemon and several phones can all join the same server.
 - **Images** — images copied on one device arrive as clipboard images on the other (paste in
   WhatsApp, Google Docs, Gmail, ...)
 - **Zero-config setup** — discovers servers automatically on your LAN
-- **Auto-discovery** — mDNS (`_clipshare._tcp`) and UDP beacon announcements (port `40404`); the
+- **Auto-discovery** — mDNS (`_plusboard._tcp`) and UDP beacon announcements (port `40404`); the
   announced `tls` flag switches the client to `wss` automatically
 - **Server mode** — a phone can act as the hub for phone-to-phone sync
 - **Wi-Fi Direct** — direct Android-to-Android and Android-to-Windows sharing without a router
@@ -77,7 +77,7 @@ desktop daemon and several phones can all join the same server.
 - **Quick Settings tile** — toggle sync from the notification shade
 - **Manual connect** — fall back to entering a host and port by hand
 - **Clipboard history** — recent items are stored locally and shown in the app (clearable)
-- **Mutual TLS** — import the `.p12` the desktop exports (`clipshare cert export`) or scan the single
+- **Mutual TLS** — import the `.p12` the desktop exports (`plusboard cert export`) or scan the single
   QR a server shows (`**Show client cert QR**`): it carries a fresh client certificate **and** the
   server CA, so one scan installs the cert for `wss` and trusts the server. Server TLS always
   requires a client certificate signed by the server's CA (mutual TLS). Hostname verification is on
@@ -92,7 +92,7 @@ desktop daemon and several phones can all join the same server.
 ## Requirements
 
 - Android 8.0 (API 26) or newer
-- At least one server on your network: a ClipShare desktop daemon, or another ClipShare device in
+- At least one server on your network: a Plusboard desktop daemon, or another Plusboard device in
   **Server** mode
 
 ## Building
@@ -108,21 +108,22 @@ The APK is written to `app/build/outputs/apk/debug/`.
 ## Releases
 
 Signed APKs are published on the
-[GitHub Releases](https://github.com/noelnovo/clipshare_android/releases) page. Versions with a
+[GitHub Releases](https://github.com/noelnovo/plusboard_android/releases) page. Versions with a
 suffix such as `-alpha` are marked as pre-releases.
 
 To cut a release, set `App.VERSION` in `Constants.kt`, merge to `main`, then push a matching tag:
 
 ```bash
-git tag -a v1.2.0-alpha -m "ClipShare 1.2.0-alpha" origin/main
-git push origin v1.2.0-alpha
+git tag -a v1.3.0-alpha -m "Plusboard 1.3.0-alpha" origin/main
+git push origin v1.3.0-alpha
 ```
 
 The `Release` workflow checks the tag against `App.VERSION`, runs the unit tests, builds the APK,
 signs it with the key in Vault, verifies the signing certificate and publishes it with a checksum. The version code comes
 from the numeric part only (`1.2.3` is `10203`), so raise the patch number for every release.
 
-Builds from before 1.2.0-alpha used a debug key: uninstall them once before installing a release.
+The app was called ClipShare up to 1.2.2-alpha. Android treats Plusboard as a different app, so uninstall
+ClipShare and pair again. Both ends need the Plusboard version: they do not find ClipShare devices.
 
 ## Running
 

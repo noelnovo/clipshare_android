@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "clipshare"
+rootProject.name = "plusboard"
 include(":app")
