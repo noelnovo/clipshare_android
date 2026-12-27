@@ -24,7 +24,7 @@ printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$work/release.p12"
 
 actual=$("$tools/apksigner" verify --print-certs "$out" | sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | sort -u)
 if [ "$actual" != "$APK_CERT_SHA256" ]; then
-  echo "Signing certificate ${actual:-none} is not the pinned ClipShare certificate" >&2
+  echo "Signing certificate ${actual:-none} is not the pinned Plusboard certificate" >&2
   exit 1
 fi
 chmod 644 "$out"
