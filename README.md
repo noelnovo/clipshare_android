@@ -97,7 +97,7 @@ desktop daemon and several phones can all join the same server.
 
 ## Building
 
-Requires JDK 17 and the Android SDK (compileSdk 36).
+Requires JDK 21 and the Android SDK (compileSdk 36).
 
 ```bash
 ./gradlew assembleDebug
@@ -163,6 +163,11 @@ An optional `?token=` query parameter is appended when a token is configured.
 - Logs and clipboard history are stored locally and trimmed to stay within configurable size
   limits (logs in Settings → Advanced; history in Settings → History).
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build the
+app and how a change gets in.
+
 ## License
 
-Not specified yet.
+[MIT](LICENSE)
