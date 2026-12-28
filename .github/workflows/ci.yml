@@ -28,6 +28,16 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Build the debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Keep the APK, to try the change
+        uses: actions/upload-artifact@v4
+        with:
+          name: plusboard-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
       - name: Upload unit test report
         if: always()
         uses: actions/upload-artifact@v4
