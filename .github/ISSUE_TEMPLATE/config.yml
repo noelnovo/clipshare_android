@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/noelnovo/plusboard_android/security/advisories/new
+    about: Report it in private, not in an issue.
+  - name: Problem in the Windows or Linux program
+    url: https://github.com/noelnovo/plusboard_server/issues/new/choose
+    about: The desktop program has its own repository.
+  - name: Documentation
+    url: https://plusboard.noelnovo.dev
+    about: Installation, settings and how to connect devices.
