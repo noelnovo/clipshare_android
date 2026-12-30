@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -25,25 +26,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import dev.noelnovo.plusboard.certs.CertStore
 import dev.noelnovo.plusboard.clipboard.ClipboardPusher
+import dev.noelnovo.plusboard.help.HelpTopic
 import dev.noelnovo.plusboard.logs.Log
 import dev.noelnovo.plusboard.settings.Prefs
 import dev.noelnovo.plusboard.state.AppState
 import dev.noelnovo.plusboard.state.WifiDirectPeer
 import dev.noelnovo.plusboard.ui.CertificatePickerDialog
+import dev.noelnovo.plusboard.ui.NavHelpIcon
 import dev.noelnovo.plusboard.ui.NavSaveIcon
+import dev.noelnovo.plusboard.ui.help.HelpScreen
+import dev.noelnovo.plusboard.ui.help.TutorialScreen
 import dev.noelnovo.plusboard.ui.navigation.AppBottomBar
 import dev.noelnovo.plusboard.ui.navigation.AppNavigationHost
 import dev.noelnovo.plusboard.ui.navigation.AppScreen
@@ -66,7 +76,11 @@ class MainActivity : ComponentActivity() {
         if (pendingSyncStart) {
             val shouldStart = result.values.all { it }
             pendingSyncStart = false
-            if (shouldStart) AppState.startSync(this)
+            if (shouldStart) {
+                AppState.restartSync(this)
+            } else {
+                AppState.onError(Constants.WifiDirect.PERMISSION_DENIED)
+            }
         }
     }
 
@@ -129,6 +143,14 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    /** Starts the sync, or restarts it with the current settings, once Android allows it. */
+    private fun startOrRestartSync() {
+        if (!Prefs.wifiDirectEnabled(this) || requestWifiDirectPermissions()) AppState.restartSync(this)
+    }
+
+    /** What covers the whole app. The screens stay behind, with their unsaved changes. */
+    private enum class Overlay { NONE, HELP, TUTORIAL }
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun PlusboardApp() {
@@ -138,6 +160,15 @@ class MainActivity : ComponentActivity() {
         val pagerState = rememberPagerState(pageCount = { screens.size })
         val scope = rememberCoroutineScope()
         var saveSettings by remember { mutableStateOf<(() -> Unit)?>(null) }
+        var overlay by rememberSaveable {
+            mutableStateOf(if (Prefs.onboardingNeeded(context)) Overlay.TUTORIAL else Overlay.NONE)
+        }
+        var helpTopic by rememberSaveable { mutableStateOf<HelpTopic?>(null) }
+        var settingsVersion by rememberSaveable { mutableIntStateOf(0) }
+        val openHelp: (HelpTopic?) -> Unit = { topic ->
+            helpTopic = topic
+            overlay = Overlay.HELP
+        }
         val pendingCertPeer by AppState.pendingCertPeer.collectAsState()
 
         val currentPage = pagerState.currentPage.coerceAtMost(screens.lastIndex)
@@ -159,10 +190,16 @@ class MainActivity : ComponentActivity() {
         }
 
         Scaffold(
+            // Screen readers must not reach what the help or the tutorial covers.
+            modifier = if (overlay == Overlay.NONE) Modifier else Modifier.clearAndSetSemantics {},
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(currentScreen.titleRes)) },
                     actions = {
+                        IconButton(
+                            onClick = { openHelp(null) },
+                            modifier = Modifier.semantics { contentDescription = "Help" },
+                        ) { NavHelpIcon() }
                         if (currentScreen == AppScreen.Settings) {
                             Button(
                                 onClick = { saveSettings?.invoke() },
@@ -221,16 +258,42 @@ class MainActivity : ComponentActivity() {
                         if (AppState.running.value) {
                             AppState.stopSync(context)
                         } else {
-                            val permissionsReady = !Prefs.wifiDirectEnabled(context) || requestWifiDirectPermissions()
-                            if (permissionsReady) AppState.startSync(context)
+                            startOrRestartSync()
                         }
                     },
                     onClearHistory = { AppState.clearHistory(context) },
+                    onOpenHelp = openHelp,
+                    onOpenSettings = { selectScreen(AppScreen.Settings) },
+                    settingsVersion = settingsVersion,
                     onSettingsBack = {
                         scope.launch { pagerState.animateScrollToPage(AppScreen.Main.index(logsEnabled)) }
                     },
                 )
             }
+        }
+
+        when (overlay) {
+            Overlay.NONE -> Unit
+            Overlay.HELP -> HelpScreen(
+                initialTopic = helpTopic,
+                onClose = { overlay = Overlay.NONE },
+                onStartTutorial = { overlay = Overlay.TUTORIAL },
+            )
+            Overlay.TUTORIAL -> TutorialScreen(
+                onSkip = {
+                    Prefs.setOnboardingDone(context)
+                    // A certificate may have been imported before skipping.
+                    settingsVersion++
+                    overlay = Overlay.NONE
+                },
+                onFinish = { start ->
+                    Prefs.setOnboardingDone(context)
+                    settingsVersion++
+                    overlay = Overlay.NONE
+                    scope.launch { pagerState.scrollToPage(AppScreen.Main.index(logsEnabled)) }
+                    if (start || AppState.running.value) startOrRestartSync()
+                },
+            )
         }
 
         // Global certificate picker: works from the main screen, a notification

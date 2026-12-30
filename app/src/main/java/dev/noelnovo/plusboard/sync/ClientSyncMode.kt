@@ -337,6 +337,9 @@ class ClientSyncMode(
             clientTls
         } else null
 
+        // Why the last attempt failed. A dropped connection also sets it, but
+        // is only shown to the user when connecting again fails too.
+        var failure: String? = null
         lateinit var socket: WsClient
         socket = WsClient(
             url = url,
@@ -372,6 +375,7 @@ class ClientSyncMode(
                 }
                 Log.i("SyncService", "disconnected: ${reason ?: "unknown"}")
                 manualActive = false
+                failure = reason
                 AppState.onDisconnected(reason)
                 events.updateNotification("Disconnected")
             },
@@ -386,6 +390,8 @@ class ClientSyncMode(
                 synchronized(lock) { if (ws !== socket) return@failed }
                 Log.w("SyncService", "connect failed")
                 manualActive = false
+                failure?.let(AppState::onConnectFailed)
+                failure = null
                 onConnectFailed()
             },
             onError = err@{ msg ->
