@@ -116,8 +116,8 @@ suffix such as `-alpha` are marked as pre-releases.
 To cut a release, set `App.VERSION` in `Constants.kt`, merge to `main`, then push a matching tag:
 
 ```bash
-git tag -a v1.4.0-alpha -m "Plusboard 1.4.0-alpha" origin/main
-git push origin v1.4.0-alpha
+git tag -a v1.5.0-alpha -m "Plusboard 1.5.0-alpha" origin/main
+git push origin v1.5.0-alpha
 ```
 
 The `Release` workflow checks the tag against `App.VERSION`, runs the unit tests, builds the APK,
