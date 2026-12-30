@@ -294,8 +294,9 @@ the focused app, the default IME, or apps with privileged permissions). So on An
 app **cannot read the clipboard in the background** — a background read is refused by the system,
 visible in logcat as `ClipboardService: Denying clipboard access to ...`.
 
-Enable **Background capture** in **Settings → Background capture** (opens the system Accessibility
-settings) to let the app's accessibility service capture copies made in other apps anyway:
+To capture copies made in other apps anyway, open the **Capture** tab and tap **Set up background
+capture**. The app says what it reads and where it goes. When you agree, it opens the system
+Accessibility settings, where you turn Plusboard on. Nothing is captured before you agree:
 
 - **Android 10+** — the service reads the text out of `TYPE_VIEW_TEXT_SELECTION_CHANGED`
   accessibility events, which carry the source field's text and the selected range. No clipboard
