@@ -264,4 +264,12 @@ class AppStateTest {
         assertTrue(!AppState.starting.value)
         assertTrue(!AppState.running.value)
     }
+
+    @Test
+    fun failedConnectionIsShownUntilOneWorks() {
+        AppState.onConnectFailed("Failed to connect to /192.168.1.5:40403")
+        assertEquals("Failed to connect to /192.168.1.5:40403", AppState.lastError.value)
+        AppState.onConnected("desktop-pc", "192.168.1.5")
+        assertNull(AppState.lastError.value)
+    }
 }

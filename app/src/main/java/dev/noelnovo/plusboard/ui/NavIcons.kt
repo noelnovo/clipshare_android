@@ -49,6 +49,27 @@ fun NavCaptureIcon() = navIcon { tint ->
 }
 
 @Composable
+fun NavHelpIcon() = navIcon { tint ->
+    val stroke = Stroke(width = size.minDimension * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawCircle(tint, radius = size.minDimension * 0.42f, center = center, style = stroke)
+    val mark = Path().apply {
+        moveTo(size.width * 0.38f, size.height * 0.41f)
+        cubicTo(
+            size.width * 0.38f, size.height * 0.23f,
+            size.width * 0.63f, size.height * 0.24f,
+            size.width * 0.62f, size.height * 0.41f,
+        )
+        cubicTo(
+            size.width * 0.61f, size.height * 0.5f,
+            size.width * 0.5f, size.height * 0.48f,
+            size.width * 0.5f, size.height * 0.59f,
+        )
+    }
+    drawPath(mark, tint, style = stroke)
+    drawCircle(tint, radius = size.minDimension * 0.05f, center = Offset(size.width * 0.5f, size.height * 0.72f))
+}
+
+@Composable
 fun NavLogsIcon() = navIcon { tint ->
     val stroke = Stroke(width = size.minDimension * 0.1f, cap = StrokeCap.Round)
     for (fraction in listOf(0.3f, 0.5f, 0.7f)) {

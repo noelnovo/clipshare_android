@@ -126,6 +126,7 @@ object AppState {
         _starting.value = true
         _running.value = true
         _status.value = "Starting..."
+        _lastError.value = null
         Log.i("AppState", "startSync")
         ctx.startForegroundService(Intent(ctx, SyncService::class.java))
     }
@@ -247,6 +248,12 @@ object AppState {
             _status.value = "Error: $msg"
         }
         if (msg != null) Log.e("AppState", "error: $msg")
+    }
+
+    /** A connection attempt failed. The app keeps trying, so the status stays as it is. */
+    fun onConnectFailed(reason: String) {
+        _lastError.value = reason
+        Log.w("AppState", "connect failed: $reason")
     }
 
     fun onServerStarted(port: Int) {

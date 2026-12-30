@@ -53,6 +53,10 @@ object Constants {
         const val CONNECTION_REJECTED = "Connection rejected by server"
     }
 
+    object WifiDirect {
+        const val PERMISSION_DENIED = "Wi-Fi Direct needs a permission to find nearby devices"
+    }
+
     object Whitelist {
         const val RETRY_DELAY_MS = 1_500L
     }
@@ -162,5 +166,8 @@ object Constants {
     object App {
         const val VERSION = "1.4.0-alpha"
         const val PRIVACY_POLICY_URL = "https://plusboard.noelnovo.dev/privacy.html"
+        const val DESKTOP_DOWNLOAD_URL = "https://github.com/noelnovo/plusboard_server/releases"
+        const val GUIDE_URL = "https://github.com/noelnovo/plusboard_android/blob/main/docs/connection-scenarios.md"
+        const val REPORT_PROBLEM_URL = "https://github.com/noelnovo/plusboard_android/issues/new/choose"
     }
 }
