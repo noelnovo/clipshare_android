@@ -1,5 +1,8 @@
 package dev.noelnovo.plusboard.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +45,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.noelnovo.plusboard.certs.CertStore
+import dev.noelnovo.plusboard.help.ErrorHint
+import dev.noelnovo.plusboard.help.HelpTopic
 import dev.noelnovo.plusboard.settings.Prefs
 import dev.noelnovo.plusboard.state.AppState
 import dev.noelnovo.plusboard.state.DiscoveredDevice
@@ -48,6 +54,7 @@ import dev.noelnovo.plusboard.state.WifiDirectPeer
 import dev.noelnovo.plusboard.ui.history.HistorySectionHeader
 import dev.noelnovo.plusboard.ui.history.historyItems
 import dev.noelnovo.plusboard.util.HostUtil
+import dev.noelnovo.plusboard.util.rememberNetworkState
 
 @Composable
 fun MainScreen(
@@ -57,6 +64,8 @@ fun MainScreen(
     onWaitForPeers: () -> Unit,
     onToggle: () -> Unit,
     onClearHistory: () -> Unit,
+    onOpenHelp: (HelpTopic?) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val running by AppState.running.collectAsState()
     val starting by AppState.starting.collectAsState()
@@ -74,6 +83,8 @@ fun MainScreen(
     val wifiDirectConnectingPeer by AppState.wifiDirectConnectingPeer.collectAsState()
     val history by AppState.history.collectAsState()
     val error by AppState.lastError.collectAsState()
+
+    val network by rememberNetworkState()
 
     var text by rememberSaveable { mutableStateOf("") }
     val isServer = appMode == Prefs.APP_MODE_SERVER
@@ -101,14 +112,7 @@ fun MainScreen(
         }
         item {
             if (error != null) {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                    Text(
-                        text = "Error: $error",
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
+                ErrorCard(error.orEmpty(), onOpenHelp, onOpenSettings)
             }
         }
         if (!isServer) {
@@ -125,6 +129,9 @@ fun MainScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        TextButton(onClick = { onOpenHelp(HelpTopic.WIFI_DIRECT) }) {
+                            Text("How Wi-Fi Direct works")
+                        }
                     } else {
                         wifiDirectPeers.forEach { peer ->
                             val selectedId = Prefs.wifiDirectCertId(context, peer.address, peer.name)
@@ -158,14 +165,36 @@ fun MainScreen(
                     }
                 } else if (devices.isEmpty()) {
                     Text(
-                        "No devices found. Make sure a server is running and you are on the same network, or add the address in Settings.",
+                        when {
+                            !network.onLocalNetwork ->
+                                "This phone is not on Wi-Fi. Connect it to the same network as your other device."
+                            !running -> "Turn on the switch above to look for devices."
+                            else ->
+                                "No devices found. Make sure a server is running and you are on the same network, or add the address in Settings."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    TextButton(onClick = { onOpenHelp(HelpTopic.NOT_FOUND) }) {
+                        Text("My device does not show up")
+                    }
                 } else {
                     devices.forEach { device ->
                         DeviceRow(device, connectedIp, connected, onConnectTo)
                     }
+                }
+            }
+        }
+        if (isServer && running && serverClientCount == 0) {
+            item {
+                Text(
+                    "On the other device, choose Client mode and connect to the same Wi-Fi as this phone.",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { onOpenHelp(HelpTopic.PHONE_TO_PHONE) }) {
+                    Text("How to connect a device")
                 }
             }
         }
@@ -255,6 +284,54 @@ private fun Pane(modifier: Modifier, content: LazyListScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
+}
+
+/** The error in full, followed by what to do about it when that is known. */
+@Composable
+private fun ErrorCard(error: String, onOpenHelp: (HelpTopic?) -> Unit, onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val hint = ErrorHint.forError(error)
+    val onContainer = MaterialTheme.colorScheme.onErrorContainer
+    val buttonColors = ButtonDefaults.textButtonColors(contentColor = onContainer)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = onContainer,
+        ),
+    ) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
+            Text("Error: $error", style = MaterialTheme.typography.bodyMedium)
+            if (hint != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    hint.suggestion,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { onOpenHelp(hint?.topic) }, colors = buttonColors) { Text("Get help") }
+                when (hint?.action) {
+                    ErrorHint.Action.OPEN_SETTINGS ->
+                        TextButton(onClick = onOpenSettings, colors = buttonColors) { Text("Open settings") }
+                    ErrorHint.Action.OPEN_APP_PERMISSIONS ->
+                        TextButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
+                                    )
+                                )
+                            },
+                            colors = buttonColors,
+                        ) { Text("Open Android settings") }
+                    else -> Unit
+                }
+            }
+        }
+    }
 }
 
 @Composable

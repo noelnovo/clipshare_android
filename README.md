@@ -74,6 +74,8 @@ desktop daemon and several phones can all join the same server.
 - **Wi-Fi Direct** — direct Android-to-Android and Android-to-Windows sharing without a router
 - **Foreground service** — keeps the connection alive and writes incoming clipboard content in the
   background
+- **Tutorial and help** — a few questions set the app up on the first launch, encryption included. The
+  question mark at the top opens the help, and errors come with something to try
 - **Quick Settings tile** — toggle sync from the notification shade
 - **Manual connect** — fall back to entering a host and port by hand
 - **Clipboard history** — recent items are stored locally and shown in the app (clearable)
@@ -114,8 +116,8 @@ suffix such as `-alpha` are marked as pre-releases.
 To cut a release, set `App.VERSION` in `Constants.kt`, merge to `main`, then push a matching tag:
 
 ```bash
-git tag -a v1.4.0-alpha -m "Plusboard 1.4.0-alpha" origin/main
-git push origin v1.4.0-alpha
+git tag -a v1.5.0-alpha -m "Plusboard 1.5.0-alpha" origin/main
+git push origin v1.5.0-alpha
 ```
 
 The `Release` workflow checks the tag against `App.VERSION`, runs the unit tests, builds the APK,
