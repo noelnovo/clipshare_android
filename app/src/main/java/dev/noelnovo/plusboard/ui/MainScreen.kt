@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -28,7 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,18 +75,13 @@ fun MainScreen(
     val history by AppState.history.collectAsState()
     val error by AppState.lastError.collectAsState()
 
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     val isServer = appMode == Prefs.APP_MODE_SERVER
     val isWifiDirect = appMode == Prefs.APP_MODE_WIFI_DIRECT
     val context = LocalContext.current
     val availableCerts = CertStore.clientCerts(context)
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val controls: LazyListScope.() -> Unit = {
         item {
             StatusCard(
                 running = running,
@@ -215,6 +213,8 @@ fun MainScreen(
                 )
             }
         }
+    }
+    val recent: LazyListScope.() -> Unit = {
         item {
             HistorySectionHeader(history, onClearHistory)
             if (history.isEmpty()) {
@@ -227,6 +227,34 @@ fun MainScreen(
         }
         historyItems(history)
     }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= TWO_PANE_MIN_WIDTH) {
+            Row {
+                Pane(Modifier.weight(1f), controls)
+                Pane(Modifier.weight(1f), recent)
+            }
+        } else {
+            Pane(Modifier) {
+                controls()
+                recent()
+            }
+        }
+    }
+}
+
+/** From this width on (tablets, landscape), the history gets its own column. */
+private val TWO_PANE_MIN_WIDTH = 680.dp
+
+@Composable
+private fun Pane(modifier: Modifier, content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
 }
 
 @Composable

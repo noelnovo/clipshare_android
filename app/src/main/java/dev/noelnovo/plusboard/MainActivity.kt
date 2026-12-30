@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,7 @@ import dev.noelnovo.plusboard.ui.NavSaveIcon
 import dev.noelnovo.plusboard.ui.navigation.AppBottomBar
 import dev.noelnovo.plusboard.ui.navigation.AppNavigationHost
 import dev.noelnovo.plusboard.ui.navigation.AppScreen
+import dev.noelnovo.plusboard.ui.navigation.AppSideBar
 import dev.noelnovo.plusboard.ui.navigation.index
 import dev.noelnovo.plusboard.ui.theme.PlusboardTheme
 import dev.noelnovo.plusboard.util.Constants
@@ -139,6 +142,10 @@ class MainActivity : ComponentActivity() {
 
         val currentPage = pagerState.currentPage.coerceAtMost(screens.lastIndex)
         val currentScreen = screens[currentPage]
+        val wide = LocalConfiguration.current.screenWidthDp >= SIDE_BAR_MIN_WIDTH_DP
+        val selectScreen: (AppScreen) -> Unit = { screen ->
+            scope.launch { pagerState.animateScrollToPage(screens.indexOf(screen)) }
+        }
 
         // When the Logs screen is removed (advanced toggle), land on a valid page.
         LaunchedEffect(screens.size) {
@@ -171,62 +178,59 @@ class MainActivity : ComponentActivity() {
                 )
             },
             bottomBar = {
-                AppBottomBar(
-                    selected = currentScreen,
+                if (!wide) AppBottomBar(currentScreen, screens, selectScreen)
+            }
+        ) { padding ->
+            Row(Modifier.padding(padding)) {
+                if (wide) AppSideBar(currentScreen, screens, selectScreen)
+                AppNavigationHost(
+                    context = context,
                     screens = screens,
-                    onSelect = { screen ->
-                        scope.launch { pagerState.animateScrollToPage(screens.indexOf(screen)) }
+                    pagerState = pagerState,
+                    padding = PaddingValues(),
+                    saveSettings = { saveSettings = it },
+                    onPushText = { text -> AppState.service?.send(text) },
+                    onConnectTo = { device ->
+                        val svc = AppState.service
+                        if (svc != null) svc.switchTo(device.host, device.port, device.tls) else {
+                            Prefs.setServerHost(context, device.host)
+                            Prefs.setServerPort(context, device.port)
+                            AppState.startSync(context)
+                        }
+                    },
+                    onConnectWifiDirect = { peer ->
+                        val certs = CertStore.clientCerts(context)
+                        val selected = Prefs.wifiDirectCertId(context, peer.address, peer.name)
+                        val svc = AppState.service
+                        when {
+                            svc == null -> AppState.onError("Start sync first")
+                            certs.isEmpty() -> AppState.onError("No client certificate. Import one in Settings.")
+                            selected != null && certs.any { it.id == selected } ->
+                                svc.connectToWifiDirectPeer(peer)
+                            certs.size == 1 -> {
+                                Prefs.setWifiDirectCertId(context, peer.address, peer.name, certs[0].id)
+                                svc.connectToWifiDirectPeer(peer)
+                            }
+                            else -> AppState.onCertificateRequired(peer)
+                        }
+                    },
+                    onWaitForPeers = {
+                        AppState.service?.waitForWifiDirectPeers()
+                    },
+                    onToggle = {
+                        if (AppState.running.value) {
+                            AppState.stopSync(context)
+                        } else {
+                            val permissionsReady = !Prefs.wifiDirectEnabled(context) || requestWifiDirectPermissions()
+                            if (permissionsReady) AppState.startSync(context)
+                        }
+                    },
+                    onClearHistory = { AppState.clearHistory(context) },
+                    onSettingsBack = {
+                        scope.launch { pagerState.animateScrollToPage(AppScreen.Main.index(logsEnabled)) }
                     },
                 )
             }
-        ) { padding ->
-            AppNavigationHost(
-                context = context,
-                screens = screens,
-                pagerState = pagerState,
-                padding = padding,
-                saveSettings = { saveSettings = it },
-                onPushText = { text -> AppState.service?.send(text) },
-                onConnectTo = { device ->
-                    val svc = AppState.service
-                    if (svc != null) svc.switchTo(device.host, device.port, device.tls) else {
-                        Prefs.setServerHost(context, device.host)
-                        Prefs.setServerPort(context, device.port)
-                        AppState.startSync(context)
-                    }
-                },
-                onConnectWifiDirect = { peer ->
-                    val certs = CertStore.clientCerts(context)
-                    val selected = Prefs.wifiDirectCertId(context, peer.address, peer.name)
-                    val svc = AppState.service
-                    when {
-                        svc == null -> AppState.onError("Start sync first")
-                        certs.isEmpty() -> AppState.onError("No client certificate. Import one in Settings.")
-                        selected != null && certs.any { it.id == selected } ->
-                            svc.connectToWifiDirectPeer(peer)
-                        certs.size == 1 -> {
-                            Prefs.setWifiDirectCertId(context, peer.address, peer.name, certs[0].id)
-                            svc.connectToWifiDirectPeer(peer)
-                        }
-                        else -> AppState.onCertificateRequired(peer)
-                    }
-                },
-                onWaitForPeers = {
-                    AppState.service?.waitForWifiDirectPeers()
-                },
-                onToggle = {
-                    if (AppState.running.value) {
-                        AppState.stopSync(context)
-                    } else {
-                        val permissionsReady = !Prefs.wifiDirectEnabled(context) || requestWifiDirectPermissions()
-                        if (permissionsReady) AppState.startSync(context)
-                    }
-                },
-                onClearHistory = { AppState.clearHistory(context) },
-                onSettingsBack = {
-                    scope.launch { pagerState.animateScrollToPage(AppScreen.Main.index(logsEnabled)) }
-                },
-            )
         }
 
         // Global certificate picker: works from the main screen, a notification
@@ -271,5 +275,9 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         ClipboardPusher.stop(this)
         AppState.appInForeground = false
+    }
+
+    private companion object {
+        const val SIDE_BAR_MIN_WIDTH_DP = 600
     }
 }

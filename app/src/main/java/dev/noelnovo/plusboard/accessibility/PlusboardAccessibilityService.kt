@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityEvent
 import dev.noelnovo.plusboard.capture.ClipboardReadActivity
 import dev.noelnovo.plusboard.clipboard.ClipboardSender
 import dev.noelnovo.plusboard.logs.Log
+import dev.noelnovo.plusboard.settings.Prefs
 import dev.noelnovo.plusboard.state.AppState
 
 /**
@@ -51,6 +52,8 @@ class PlusboardAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val e = event ?: return
+        // Android settings can turn the service on before the user saw the disclosure.
+        if (!Prefs.captureConsent(this)) return
         when (e.eventType) {
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                 val text = e.text.lastOrNull()?.toString()
