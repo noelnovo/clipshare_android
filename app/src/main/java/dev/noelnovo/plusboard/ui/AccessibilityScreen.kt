@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.noelnovo.plusboard.settings.Prefs
 import dev.noelnovo.plusboard.state.AppState
 
 @Composable
@@ -55,7 +58,11 @@ fun AccessibilityScreen(context: Context) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val capturing = connected && enabledInSettings
+    var consent by remember { mutableStateOf(Prefs.captureConsent(context)) }
+    var showDisclosure by remember { mutableStateOf(false) }
+    val openAndroidSettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+
+    val capturing = connected && enabledInSettings && consent
     val indicatorColor = when {
         capturing -> Color(0xFF2E7D32)
         enabledInSettings -> Color(0xFFF9A825)
@@ -63,6 +70,7 @@ fun AccessibilityScreen(context: Context) {
     }
     val status = when {
         capturing -> "Capturing clipboard in the background"
+        enabledInSettings && !consent -> "Paused until you allow background capture"
         enabledInSettings -> "Enabled in system settings, but the service is not running"
         else -> "Disabled"
     }
@@ -85,7 +93,7 @@ fun AccessibilityScreen(context: Context) {
                     Spacer(Modifier.width(10.dp))
                     Text(status, style = MaterialTheme.typography.titleSmall)
                 }
-                if (enabledInSettings && !capturing) {
+                if (enabledInSettings && consent && !capturing) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "The service can be silently dropped when the app is updated. " +
@@ -104,9 +112,9 @@ fun AccessibilityScreen(context: Context) {
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
-                    onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    onClick = { if (consent) openAndroidSettings() else showDisclosure = true },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Open Android accessibility settings") }
+                ) { Text(if (consent) "Open Android accessibility settings" else "Set up background capture") }
             }
         }
 
@@ -122,6 +130,49 @@ fun AccessibilityScreen(context: Context) {
             }
         }
     }
+
+    if (showDisclosure) {
+        CaptureDisclosureDialog(
+            onAgree = {
+                Prefs.setCaptureConsent(context, true)
+                consent = true
+                showDisclosure = false
+                if (!enabledInSettings) openAndroidSettings()
+            },
+            onDecline = { showDisclosure = false },
+        )
+    }
+}
+
+/** Says what background capture reads and where it goes, before it can be turned on. */
+@Composable
+private fun CaptureDisclosureDialog(onAgree: () -> Unit, onDecline: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDecline,
+        title = { Text("Allow background capture?") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Plusboard uses Android's accessibility service to notice when you copy " +
+                        "something in another app.",
+                )
+                Text(
+                    "It reads the text you select and the text or images you copy, and sends what " +
+                        "you copy to the devices you connected, even when Plusboard is closed or not in use. " +
+                        "This can include private things, such as a password or a code.",
+                )
+                Text(
+                    "It does not record what you type, and nothing is sent to the developer. " +
+                        "You can turn it off at any time in Android's accessibility settings.",
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onAgree) { Text("Agree") } },
+        dismissButton = { TextButton(onClick = onDecline) { Text("No thanks") } },
+    )
 }
 
 private fun isAccessibilityEnabled(context: Context): Boolean {

@@ -302,7 +302,7 @@ class ClientSyncMode(
             url += "?token=" + token
         }
         val hello = Protocol.hello(Prefs.deviceName(context), Constants.Protocol.PLATFORM_ANDROID, Constants.App.VERSION)
-        Log.i("SyncService", "opening $url")
+        Log.i("SyncService", "opening ${url.substringBefore('?')}")
 
         val tlsConfig = if (tls) {
             val certs = CertStore.clientCerts(context)

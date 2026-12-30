@@ -33,7 +33,7 @@ body:
     attributes:
       label: Plusboard version
       description: Android shows it in Settings, Apps, Plusboard.
-      placeholder: 1.3.0-alpha
+      placeholder: 1.4.0-alpha
     validations: { required: true }
   - type: input
     id: other

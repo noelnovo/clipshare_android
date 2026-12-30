@@ -43,6 +43,9 @@ class WsClient(
     private val host: String =
         url.substringAfter("//").substringBefore(":")
 
+    /** The URL without its query, which can hold the shared token. */
+    private val loggableUrl = url.substringBefore('?')
+
     private val client = OkHttpClient.Builder()
         .pingInterval(Constants.WebSocket.PING_INTERVAL_MS, TimeUnit.MILLISECONDS)
         .connectTimeout(Constants.WebSocket.CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -88,7 +91,7 @@ class WsClient(
         running = true
         userClosed = false
         fatalReason = null
-        Log.i("WsClient", "start $url")
+        Log.i("WsClient", "start $loggableUrl")
         scope.launch { runLoop() }
     }
 
@@ -176,8 +179,8 @@ class WsClient(
         val request = try {
             Request.Builder().url(url).build()
         } catch (e: IllegalArgumentException) {
-            Log.e("WsClient", "invalid URL: $url (${e.message})")
-            onError("invalid server address: $url")
+            Log.e("WsClient", "invalid URL: $loggableUrl")
+            onError("invalid server address: $loggableUrl")
             return false
         }
         val ok = BooleanArray(1) { false }

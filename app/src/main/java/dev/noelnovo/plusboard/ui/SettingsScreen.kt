@@ -2,6 +2,7 @@ package dev.noelnovo.plusboard.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -488,6 +489,13 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
                         emptyHint = "Import a host's certificate/key before connecting.",
                     )
                 }
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Constants.App.PRIVACY_POLICY_URL)))
+                        }
+                    },
+                ) { Text("Privacy policy") }
             }
         } else {
             Column(
