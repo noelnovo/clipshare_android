@@ -114,12 +114,13 @@ suffix such as `-alpha` are marked as pre-releases.
 To cut a release, set `App.VERSION` in `Constants.kt`, merge to `main`, then push a matching tag:
 
 ```bash
-git tag -a v1.3.0-alpha -m "Plusboard 1.3.0-alpha" origin/main
-git push origin v1.3.0-alpha
+git tag -a v1.4.0-alpha -m "Plusboard 1.4.0-alpha" origin/main
+git push origin v1.4.0-alpha
 ```
 
 The `Release` workflow checks the tag against `App.VERSION`, runs the unit tests, builds the APK,
-signs it with the key in Vault, verifies the signing certificate and publishes it with a checksum. The version code comes
+signs it with the key in Vault, verifies the signing certificate and publishes it with a checksum.It also signs an app bundle for Google Play and keeps it for 30 days as the `google-play-bundle`
+artifact of the run. Google Play gets that same bundle, uploaded by hand. The version code comes
 from the numeric part only (`1.2.3` is `10203`), so raise the patch number for every release.
 
 The app was called ClipShare up to 1.2.2-alpha. Android treats Plusboard as a different app, so uninstall

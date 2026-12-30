@@ -54,6 +54,7 @@ object Prefs {
     private const val KEY_CLIENT_CERTS = "client_certs"
     private const val KEY_TRUSTED_CAS = "trusted_cas"
     private const val KEY_VERIFY_HOSTNAME = "verify_hostname"
+    private const val KEY_CAPTURE_CONSENT = "capture_consent"
     private const val KEY_LOGS_ENABLED = "logs_enabled"
     private const val KEY_WIFI_DIRECT = "wifi_direct_enabled"
     private const val KEY_WIFI_DIRECT_PEER_NAME = "wifi_direct_peer_name"
@@ -288,6 +289,12 @@ object Prefs {
 
     fun setVerifyHostname(ctx: Context, value: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_VERIFY_HOSTNAME, value).apply()
+
+    /** True once the user agreed to the background capture disclosure. */
+    fun captureConsent(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_CAPTURE_CONSENT, false)
+
+    fun setCaptureConsent(ctx: Context, value: Boolean) =
+        prefs(ctx).edit().putBoolean(KEY_CAPTURE_CONSENT, value).apply()
 
     fun setLogsEnabled(ctx: Context, value: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_LOGS_ENABLED, value).apply()
