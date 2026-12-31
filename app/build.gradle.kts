@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -58,6 +60,26 @@ android {
             isIncludeAndroidResources = true
         }
     }
+}
+
+// The Android versions that the unit tests run on (@Config). Robolectric would download
+// them during the tests, without a time limit. Gradle does it before, and caches them.
+// When you update Robolectric or use another version of Android, change them here.
+val robolectricAndroid = listOf("14-robolectric-10818077-i7", "15-robolectric-13954326-i7")
+
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    robolectricAndroid.forEach {
+        val jar = dependencies.create("org.robolectric:android-all-instrumented:$it")
+        from(configurations.detachedConfiguration(jar).apply { isTransitive = false })
+    }
+    into(layout.buildDirectory.dir("robolectric"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+    timeout.set(Duration.ofMinutes(10))
 }
 
 dependencies {

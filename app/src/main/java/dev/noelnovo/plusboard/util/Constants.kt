@@ -164,7 +164,7 @@ object Constants {
     }
 
     object App {
-        const val VERSION = "1.5.0-alpha"
+        const val VERSION = "1.5.1-alpha"
         const val PRIVACY_POLICY_URL = "https://plusboard.noelnovo.dev/privacy.html"
         const val DESKTOP_DOWNLOAD_URL = "https://github.com/noelnovo/plusboard_server/releases"
         const val GUIDE_URL = "https://github.com/noelnovo/plusboard_android/blob/main/docs/connection-scenarios.md"
