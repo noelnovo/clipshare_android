@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -47,11 +51,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.journeyapps.barcodescanner.CaptureActivity
 import dev.noelnovo.plusboard.certs.CertStore
+import dev.noelnovo.plusboard.help.ErrorHint
 import dev.noelnovo.plusboard.help.HelpTopic
 import dev.noelnovo.plusboard.help.OtherDevice
 import dev.noelnovo.plusboard.help.SetupPlan
 import dev.noelnovo.plusboard.help.SetupStep
+import dev.noelnovo.plusboard.history.ClipItem
 import dev.noelnovo.plusboard.logs.Log
+import dev.noelnovo.plusboard.settings.Prefs
+import dev.noelnovo.plusboard.state.AppState
+import dev.noelnovo.plusboard.state.WifiDirectPeer
 import dev.noelnovo.plusboard.ui.ServerClientCertQrDialog
 import dev.noelnovo.plusboard.util.Constants
 import dev.noelnovo.plusboard.util.rememberNetworkState
@@ -60,13 +69,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The first-run tutorial: a few questions that end with the right settings. The
- * settings are saved at the end, so leaving early changes nothing except a
- * certificate that was already scanned.
+ * The first-run tutorial: a few questions that end with the right settings, and a
+ * test of the connection. The settings are saved when the sync is turned on, so
+ * leaving before that changes nothing except a certificate that was already
+ * scanned.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TutorialScreen(onSkip: () -> Unit, onFinish: (start: Boolean) -> Unit) {
+fun TutorialScreen(
+    onSkip: () -> Unit,
+    onStartSync: () -> Unit,
+    onConnectWifiDirect: (WifiDirectPeer) -> Unit,
+    onOpenHelp: (HelpTopic?) -> Unit,
+    onFinish: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var step by rememberSaveable { mutableStateOf(SetupStep.WELCOME) }
@@ -88,13 +104,13 @@ fun TutorialScreen(onSkip: () -> Unit, onFinish: (start: Boolean) -> Unit) {
         SetupStep.ENCRYPTION -> encryption != null
         else -> true
     }
-    val finish: (Boolean) -> Unit = { start ->
+    val save: (then: () -> Unit) -> Unit = { then ->
         working = true
         scope.launch {
             val saved = runCatching { withContext(Dispatchers.IO) { plan.apply(context.applicationContext) } }
             working = false
             saved
-                .onSuccess { onFinish(start) }
+                .onSuccess { then() }
                 .onFailure {
                     Log.e("Tutorial", "saving the settings failed", it)
                     Toast.makeText(context, "Could not save the settings: ${it.message}", Toast.LENGTH_LONG).show()
@@ -102,13 +118,31 @@ fun TutorialScreen(onSkip: () -> Unit, onFinish: (start: Boolean) -> Unit) {
         }
     }
 
-    BackHandler(enabled = index > 0 && !working) { step = steps[index - 1] }
+    // A sync that was already on has to use the new settings.
+    val finishWithoutSync = {
+        save {
+            if (AppState.running.value) onStartSync()
+            onFinish()
+        }
+    }
+
+    // After turning on the sync, there is nothing to go back to.
+    val canGoBack = index > 0 && step != SetupStep.TRY
+    BackHandler(enabled = index > 0) {
+        if (canGoBack) {
+            if (!working) step = steps[index - 1]
+        } else {
+            onFinish()
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Set up Plusboard") },
-                actions = { TextButton(onClick = onSkip, enabled = !working) { Text("Skip") } },
+                actions = {
+                    if (step != SetupStep.TRY) TextButton(onClick = onSkip, enabled = !working) { Text("Skip") }
+                },
             )
         },
         bottomBar = {
@@ -116,7 +150,7 @@ fun TutorialScreen(onSkip: () -> Unit, onFinish: (start: Boolean) -> Unit) {
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (index > 0) {
+                if (canGoBack) {
                     OutlinedButton(
                         onClick = { step = steps[index - 1] },
                         enabled = !working,
@@ -124,14 +158,27 @@ fun TutorialScreen(onSkip: () -> Unit, onFinish: (start: Boolean) -> Unit) {
                     ) { Text("Back") }
                 }
                 Button(
-                    onClick = { if (step == SetupStep.DONE) finish(true) else step = steps[index + 1] },
+                    onClick = {
+                        when (step) {
+                            SetupStep.LINUX -> finishWithoutSync()
+                            SetupStep.DONE -> save {
+                                onStartSync()
+                                step = SetupStep.TRY
+                            }
+                            SetupStep.TRY -> onFinish()
+                            else -> step = steps[index + 1]
+                        }
+                    },
                     enabled = answered && !working,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
                         when (step) {
                             SetupStep.WELCOME -> "Start"
+                            SetupStep.LINUX -> "I knew that"
+                            SetupStep.INSTALL -> "It is ready"
                             SetupStep.DONE -> "Turn on sync"
+                            SetupStep.TRY -> "Finish"
                             else -> "Next"
                         }
                     )
@@ -156,11 +203,14 @@ fun TutorialScreen(onSkip: () -> Unit, onFinish: (start: Boolean) -> Unit) {
                     when (step) {
                         SetupStep.WELCOME -> WelcomeStep()
                         SetupStep.DEVICE -> DeviceStep(device) { device = it }
+                        SetupStep.LINUX -> LinuxStep { onOpenHelp(HelpTopic.LINUX) }
+                        SetupStep.INSTALL -> InstallStep()
                         SetupStep.NETWORK -> NetworkStep(device, sameNetwork) { sameNetwork = it }
                         SetupStep.ENCRYPTION -> EncryptionStep(plan.device, encryption) { encryption = it }
                         SetupStep.PREPARE -> PrepareStep(plan)
                         SetupStep.PAIR -> if (plan.showsCertificate) ShowCertificateStep() else ScanCertificateStep(plan)
-                        SetupStep.DONE -> DoneStep(plan, enabled = !working) { finish(false) }
+                        SetupStep.DONE -> DoneStep(plan, enabled = !working, finishWithoutSync)
+                        SetupStep.TRY -> TryStep(plan, onConnectWifiDirect, onOpenHelp)
                     }
                 }
             }
@@ -239,37 +289,46 @@ private fun NetworkStep(device: OtherDevice?, selected: Boolean?, onSelect: (Boo
     val network by rememberNetworkState()
     Title("Are both devices on the same Wi-Fi?")
     Body("They only find each other on the same network. A computer connected by cable to the same router is fine.")
+    if (device == OtherDevice.WINDOWS) Hint("Choose the same as in the installer of the computer.")
     Choices {
         Choice("Yes, the same network", "The easiest option", selected == true) { onSelect(true) }
         Choice(
             "No, or there is no Wi-Fi",
-            if (device == OtherDevice.LINUX) "Linux needs a shared network"
-            else "Use Wi-Fi Direct, a direct link between both",
+            "Use Wi-Fi Direct, a direct link between both",
             selected == false,
         ) { onSelect(false) }
     }
     if (selected == true && !network.onLocalNetwork) {
         Warning("This phone is not on Wi-Fi right now. Connect it to the same network as the other device.")
     }
-    if (selected == false && device == OtherDevice.LINUX) {
-        Warning(
-            "On Linux, the direct link has to be created by hand. Connect both devices to the same network " +
-                "before you turn on the sync.",
-        )
-    }
     if (network.vpn) Hint("A VPN is on. Turn it off if the devices do not find each other.")
 }
 
 @Composable
-private fun Warning(text: String) {
+private fun Warning(text: String) = Notice(text, MaterialTheme.colorScheme.tertiaryContainer)
+
+@Composable
+private fun Success(text: String) = Notice(text, MaterialTheme.colorScheme.primaryContainer)
+
+@Composable
+private fun Notice(text: String, color: Color) {
     Card(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        colors = CardDefaults.cardColors(containerColor = color),
     ) { Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
 private fun EncryptionStep(device: OtherDevice, selected: Boolean?, onSelect: (Boolean) -> Unit) {
+    if (device == OtherDevice.WINDOWS) {
+        Title("Does the installer show a QR code?")
+        Body("It shows one if you chose to encrypt what you copy.")
+        Choices {
+            Choice("Yes, it shows a QR code", "You scan it in the next step", selected == true) { onSelect(true) }
+            Choice("No, it finished without one", "The connection is not encrypted", selected == false) { onSelect(false) }
+        }
+        return
+    }
     Title("Encrypt what you copy?")
     Body(
         "Without encryption (TLS), someone else on the same Wi-Fi could read what you copy, passwords included. " +
@@ -279,44 +338,40 @@ private fun EncryptionStep(device: OtherDevice, selected: Boolean?, onSelect: (B
         Choice("Yes, encrypt it", "Recommended, and needed on shared networks", selected == true) { onSelect(true) }
         Choice("No, keep it simple", "Only for a home network that you trust", selected == false) { onSelect(false) }
     }
-    if (device == OtherDevice.WINDOWS) {
-        Hint("The Windows installer turns encryption on, so choose Yes unless you turned it off there.")
-    }
+}
+
+@Composable
+private fun LinuxStep(onOpenHelp: () -> Unit) {
+    Title("You use Linux")
+    Body("Then you do not need a tutorial. You have set up worse things than this, for fun, on a Friday night.")
+    Body("It is a daemon with a config file. You will know what to do.")
+    Hint("And yes, we know that you use Arch.")
+    TextButton(onClick = onOpenHelp) { Text("Fine, show me the commands") }
+}
+
+@Composable
+private fun InstallStep() {
+    Title("First, go to the computer")
+    BulletText("Download the Windows installer from the page below and run it.")
+    BulletText("It asks how your devices connect, and whether to encrypt what you copy.")
+    BulletText("Stop when it shows a QR code, or when it says that Plusboard is installed. Then go on here.")
+    DownloadPage()
+    Hint("Is it installed already? Open \"Connect to Plusboard\" in the Start menu of the computer.")
 }
 
 @Composable
 private fun PrepareStep(plan: SetupPlan) {
-    Title("Get the other device ready")
-    when (plan.device) {
-        OtherDevice.WINDOWS -> {
-            BulletText("On the computer, download the Windows installer from the page below and run it.")
-            BulletText("Accept the administrator prompt. It lets Plusboard through the firewall.")
-            BulletText("Plusboard starts by itself, now and each time you log in.")
-            DownloadPage()
+    Title("Get the other phone ready")
+    BulletText("Install Plusboard on the other phone and open it.")
+    BulletText(
+        if (plan.device == OtherDevice.PHONE_AS_SERVER) {
+            "In its tutorial, choose \"${OtherDevice.PHONE_AS_CLIENT.label}\"."
+        } else {
+            "In its tutorial, choose \"${OtherDevice.PHONE_AS_SERVER.label}\"."
         }
-        OtherDevice.LINUX -> {
-            BulletText("On the computer, download the Linux program from the page below, and make it executable as plusboard.")
-            BulletText("Install wl-clipboard on Wayland, or xclip on X11.")
-            BulletText("Start it with this command:")
-            CommandBlock("plusboard daemon")
-            BulletText("If you use a firewall, allow TCP port 40403 and UDP port 40404.")
-            DownloadPage()
-        }
-        OtherDevice.PHONE_AS_SERVER, OtherDevice.PHONE_AS_CLIENT -> {
-            BulletText("Install Plusboard on the other phone and open it.")
-            BulletText(
-                if (plan.device == OtherDevice.PHONE_AS_SERVER) {
-                    "In its tutorial, choose \"${OtherDevice.PHONE_AS_CLIENT.label}\"."
-                } else {
-                    "In its tutorial, choose \"${OtherDevice.PHONE_AS_SERVER.label}\"."
-                }
-            )
-            BulletText("Give the same answers to the other questions on both phones.")
-        }
-    }
-    if (plan.wifiDirect) {
-        BulletText("Leave Wi-Fi turned on, on both devices, even without a network.")
-    }
+    )
+    BulletText("Give the same answers to the other questions on both phones.")
+    if (plan.wifiDirect) BulletText("Leave Wi-Fi turned on, on both phones, even without a network.")
 }
 
 @Composable
@@ -362,17 +417,11 @@ private fun ScanCertificateStep(plan: SetupPlan) {
     }
 
     Title("Scan the QR code of the other device")
-    when (plan.device) {
-        OtherDevice.WINDOWS -> {
-            Body("On the computer, press Windows + R, type this and press Enter. It opens an image with the code.")
-            CommandBlock("%APPDATA%\\plusboard\\certs\\android-client.png")
-        }
-        OtherDevice.LINUX -> {
-            Body("Run these commands on the computer. The last one shows the code.")
-            HelpTopic.ENCRYPTION.commands?.let { CommandBlock(it) }
-            Body("Then set enabled = true under [tls] in ~/.config/plusboard/config.toml, and start Plusboard again.")
-        }
-        else -> Body("The other phone shows it at this same step of its tutorial.")
+    if (plan.device == OtherDevice.WINDOWS) {
+        Body("Point this phone at the code that the installer shows. Then choose \"My phone has read it\" there, and go on.")
+        Hint("Did you close it? Open \"Connect to Plusboard\" in the Start menu of the computer.")
+    } else {
+        Body("The other phone shows it at this same step of its tutorial.")
     }
     Button(
         onClick = { scanner.launch(Intent(context, CaptureActivity::class.java)) },
@@ -382,7 +431,7 @@ private fun ScanCertificateStep(plan: SetupPlan) {
         Text("Import a .p12 file instead")
     }
     when {
-        imported -> Warning("Certificate added. You can go on.")
+        imported -> Success("Certificate added. You can go on.")
         stored > 0 -> Hint("This phone already has a certificate. Scan again only if it is for another device.")
         else -> Hint("You can also do it later, in Settings. Until then, this phone cannot connect.")
     }
@@ -417,6 +466,94 @@ private fun ShowCertificateStep() {
     if (showQr) ServerClientCertQrDialog(context, onDismiss = { showQr = false })
 }
 
+/** The answer and the state of the connection decide what there is to do. */
+@Composable
+private fun TryStep(
+    plan: SetupPlan,
+    onConnectWifiDirect: (WifiDirectPeer) -> Unit,
+    onOpenHelp: (HelpTopic?) -> Unit,
+) {
+    val context = LocalContext.current
+    val mode by AppState.appMode.collectAsState()
+    val connected by AppState.connected.collectAsState()
+    val clients by AppState.serverClientCount.collectAsState()
+    val serverName by AppState.serverName.collectAsState()
+    val error by AppState.lastError.collectAsState()
+    val peers by AppState.wifiDirectPeers.collectAsState()
+    val connectingPeer by AppState.wifiDirectConnectingPeer.collectAsState()
+    val history by AppState.history.collectAsState()
+    val startedAt = rememberSaveable { System.currentTimeMillis() }
+    var sent by rememberSaveable { mutableStateOf<String?>(null) }
+    var sendFailed by rememberSaveable { mutableStateOf(false) }
+    val received = history.firstOrNull { it.incoming && it.ts >= startedAt }
+    val linked = AppState.hasPeers(mode, connected, clients)
+
+    Title(if (sent != null && received != null) "It works" else "Try it")
+    if (!linked) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Body(
+                when {
+                    connectingPeer != null -> "Connecting to $connectingPeer..."
+                    plan.device == OtherDevice.PHONE_AS_CLIENT -> "Waiting for the other phone..."
+                    else -> "Looking for the other device..."
+                }
+            )
+        }
+        if (plan.wifiDirect && connectingPeer == null) {
+            if (peers.isEmpty()) Hint("The devices nearby appear here.") else Body("Tap the other device:")
+            peers.forEach { peer ->
+                OutlinedButton(onClick = { onConnectWifiDirect(peer) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(peer.name)
+                }
+            }
+        }
+        val problem = error
+        if (problem != null) {
+            val hint = ErrorHint.forError(problem)
+            Warning(hint?.suggestion ?: problem)
+            TextButton(onClick = { onOpenHelp(hint?.topic) }) { Text("Get help") }
+        } else {
+            Hint(
+                if (plan.device == OtherDevice.WINDOWS) "Finish the installer on the computer, if it is still open."
+                else "Finish the tutorial of the other phone too, and turn on its sync.",
+            )
+            TextButton(onClick = { onOpenHelp(HelpTopic.NOT_FOUND) }) { Text("It does not connect") }
+        }
+        return
+    }
+
+    Body(if (serverName != null) "Connected to $serverName." else "The other device is connected.")
+    Text("1. From this phone", style = MaterialTheme.typography.titleMedium)
+    Button(
+        onClick = {
+            val text = "Hello from ${Prefs.deviceName(context)}"
+            sendFailed = AppState.service?.send(text) != true
+            sent = if (sendFailed) null else text
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(if (sent == null) "Send a test" else "Send it again") }
+    when {
+        sendFailed -> Warning("It could not be sent. Try again in a moment.")
+        sent != null -> Success(
+            (if (plan.device == OtherDevice.WINDOWS) "Sent. On the computer, press Ctrl + V in any text box."
+            else "Sent. On the other phone, paste it in any text box.") + " You should see \"$sent\".",
+        )
+    }
+    Text("2. From the other device", style = MaterialTheme.typography.titleMedium)
+    if (received == null) {
+        Body("Copy some text on the other device. It appears here.")
+    } else {
+        val clip = received.clip
+        Success(
+            if (clip is ClipItem.Text) "Received: \"${clip.text.take(RECEIVED_PREVIEW)}\". You can paste it now in any app."
+            else "Received an image. You can paste it now in any app.",
+        )
+    }
+}
+
+private const val RECEIVED_PREVIEW = 100
+
 @Composable
 private fun DoneStep(plan: SetupPlan, enabled: Boolean, onFinishWithoutSync: () -> Unit) {
     val context = LocalContext.current
@@ -432,17 +569,12 @@ private fun DoneStep(plan: SetupPlan, enabled: Boolean, onFinishWithoutSync: () 
     }
     Body(
         when {
-            plan.wifiDirect ->
-                "Turn on the sync, allow the permission that Android asks for, and tap the other device under " +
-                    "Nearby devices."
+            plan.wifiDirect -> "Turn on the sync, and allow the permission that Android asks for. Then you can try it."
             plan.device == OtherDevice.PHONE_AS_CLIENT ->
-                "Turn on the sync, and leave it on. The other phone connects to this one."
-            else ->
-                "Turn on the sync. This phone looks for the other device and connects. If it does not, tap it " +
-                    "under Devices."
+                "Turn on the sync, and leave it on. The other phone connects to this one. Then you can try it."
+            else -> "Turn on the sync. This phone looks for the other device and connects. Then you can try it."
         }
     )
-    BulletText("To try it, copy some text on one device and paste it on the other.")
     BulletText(
         "Android hides what you copy in other apps. To send that too, set up background capture in the " +
             "Capture tab.",

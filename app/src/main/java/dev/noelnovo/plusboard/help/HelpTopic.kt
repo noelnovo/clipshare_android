@@ -1,5 +1,7 @@
 package dev.noelnovo.plusboard.help
 
+import dev.noelnovo.plusboard.util.Constants
+
 /** The articles of the help screen, in the order they are listed. */
 enum class HelpTopic(
     val title: String,
@@ -52,20 +54,16 @@ enum class HelpTopic(
         intro = "Encryption is optional on your own Wi-Fi, and recommended on a network that you share with " +
             "others. The server creates a certificate, and each phone that connects needs a copy of it.",
         steps = listOf(
-            "Windows: the installer already turns encryption on. Open the image " +
-                "%APPDATA%\\plusboard\\certs\\android-client.png to see the QR code.",
-            "Linux: run the commands below. The last one shows the QR code. Then set enabled = true under " +
-                "[tls] in ~/.config/plusboard/config.toml, and restart Plusboard.",
+            "Windows: the installer shows the QR code. To see a new one, open \"Connect to Plusboard\" in the " +
+                "Start menu. If you turned encryption off, run the installer again.",
+            "Linux: run the commands below, and restart Plusboard. The last one shows the QR code.",
             "Another phone as server: turn on TLS in its Settings, save, and tap \"Show client certificate/key QR\".",
             "On this phone, go to Settings → Client, tap \"Scan certificate/key QR\" and scan the code.",
             "If you typed the server's address by hand, turn on TLS (wss) here too, and save. " +
                 "Devices found automatically do not need this.",
         ),
-        commands = "plusboard cert init\n" +
-            "plusboard cert issue --name desktop --type server\n" +
-            "plusboard cert issue --name phone --type client\n" +
-            "plusboard cert qr --name phone --type client",
-        note = "The QR code holds a private key. Do not share a picture of it.",
+        commands = "plusboard setup --tls=true\nplusboard pair",
+        note = "Each phone needs its own QR code. It holds a private key, so do not share a picture of it.",
     ),
     CERTIFICATE(
         title = "Certificate errors",
@@ -99,6 +97,30 @@ enum class HelpTopic(
         ),
         note = "Without it, you can paste a text in the box of the Main screen and send it from there. " +
             "On Android 10 and newer, images copied in other apps are not captured.",
+    ),
+    LINUX(
+        title = "Set up a Linux computer",
+        intro = "For the Linux users who tapped here by accident.",
+        steps = listOf(
+            "Download the Linux program from ${Constants.App.DESKTOP_DOWNLOAD_URL.removePrefix("https://")}, and make " +
+                "it executable as plusboard.",
+            "Install wl-clipboard on Wayland, or xclip on X11.",
+            "Run the commands below. The second one shows a QR code. Scan it in Settings → Client on this phone.",
+            "If you use a firewall, allow TCP port 40403 and UDP port 40404.",
+            "Turn on the switch on the Main screen of this phone.",
+        ),
+        commands = "plusboard setup\nplusboard pair\nplusboard daemon",
+        note = "If you already have a config, plusboard setup leaves it as it is.",
+    ),
+    CLIPBOARD_NOTICE(
+        title = "Android says that Plusboard read the clipboard",
+        intro = "Android shows this message each time an app reads something that you copied in another app. " +
+            "Plusboard only reads it to send it, when another device is connected.",
+        steps = listOf(
+            "Apps cannot turn the message off, but you can.",
+            "In Android's settings, search for \"clipboard\" and turn off \"Show clipboard access\". It is " +
+                "usually under Privacy, and it applies to all apps.",
+        ),
     ),
     PHONE_TO_PHONE(
         title = "Connect two phones",
