@@ -191,17 +191,16 @@ connect. Host identity sharing is available in **Server** mode.
 
 ### Android → Windows/Linux server
 
-1. On the server, create a CA, server identity, and client identity; share the client QR or `.p12`:
+1. On Windows, run the installer, tick **Wi-Fi Direct** and keep encryption on. It
+   shows the QR code. On Linux, run these and restart the daemon:
 
    ```sh
-   plusboard cert init
-   plusboard cert issue --name desktop --type server
-   plusboard cert issue --name pixel-9 --type client
-   plusboard cert qr --name pixel-9 --type client --out pixel-9-client.png
+   plusboard setup --tls=true --wifi-direct=true
+   plusboard pair
    ```
 
-2. Enable `[wifi_direct] role = "host"` and `[tls] enabled = true`,
-   `verify_hostname = false` in the server config.
+2. For another phone, open **Connect to Plusboard** in the Start menu, or run
+   `plusboard pair` again. Each phone needs its own code.
 3. On the Pixel, choose **App mode → Wi-Fi Direct**, import the bundle under
    **Trusted Certificates/Keys** (give it a name), start sync, and tap the server in
    **Nearby devices**.

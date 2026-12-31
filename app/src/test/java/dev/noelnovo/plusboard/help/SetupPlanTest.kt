@@ -49,10 +49,25 @@ class SetupPlanTest {
     }
 
     @Test
-    fun linuxStaysOnTheLanWithoutASharedNetwork() {
-        val plan = SetupPlan(OtherDevice.LINUX, sameNetwork = false, wantsEncryption = false)
-        assertEquals(Prefs.APP_MODE_CLIENT, plan.appMode)
-        assertTrue(SetupStep.ENCRYPTION in plan.steps())
+    fun linuxNeedsNoTutorial() {
+        val plan = SetupPlan(OtherDevice.LINUX, sameNetwork = true, wantsEncryption = false)
+        assertEquals(listOf(SetupStep.WELCOME, SetupStep.DEVICE, SetupStep.LINUX), plan.steps())
+        Prefs.setTlsEnabled(ctx, true)
+        plan.apply(ctx)
+        assertEquals(Prefs.APP_MODE_CLIENT, Prefs.appMode(ctx))
+        assertTrue("nobody asked about encryption", Prefs.tlsEnabled(ctx))
+    }
+
+    @Test
+    fun windowsIsInstalledBeforeTheQuestions() {
+        val steps = SetupPlan(OtherDevice.WINDOWS, sameNetwork = true, wantsEncryption = true).steps()
+        assertEquals(
+            listOf(
+                SetupStep.WELCOME, SetupStep.DEVICE, SetupStep.INSTALL, SetupStep.NETWORK,
+                SetupStep.ENCRYPTION, SetupStep.PAIR, SetupStep.DONE, SetupStep.TRY,
+            ),
+            steps,
+        )
     }
 
     @Test

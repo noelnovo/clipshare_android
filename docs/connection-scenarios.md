@@ -25,10 +25,10 @@ one endpoint listening as the **Server** and another initiating as the
    **Text to push → Send to server** controls for a simple plain-text test.
 
 Windows and Android must use the same TLS setting. For a secure setup, follow
-the mTLS steps below before connecting. On a fresh Windows installer install,
-the installer creates a server CA/certificate and a client QR at
-`%APPDATA%\plusboard\certs\android-client.png`. Upgrades preserve an existing
-config and do not switch TLS on automatically.
+the mTLS steps below before connecting. The Windows installer asks about Wi-Fi
+Direct and encryption, and shows a QR code to scan. For another phone, open
+**Connect to Plusboard** in the Start menu of the computer. Run the installer
+again to change its settings.
 
 ## Android Client → Linux server over Wi-Fi Direct
 
