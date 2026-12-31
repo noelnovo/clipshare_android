@@ -1,7 +1,6 @@
 package dev.noelnovo.plusboard.ui
 
 import android.content.Context
-import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +40,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.noelnovo.plusboard.settings.Prefs
 import dev.noelnovo.plusboard.state.AppState
+import dev.noelnovo.plusboard.util.AndroidSettings
 
 @Composable
 fun AccessibilityScreen(context: Context) {
@@ -60,7 +60,7 @@ fun AccessibilityScreen(context: Context) {
 
     var consent by remember { mutableStateOf(Prefs.captureConsent(context)) }
     var showDisclosure by remember { mutableStateOf(false) }
-    val openAndroidSettings = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+    val openAndroidSettings = { AndroidSettings.openAccessibility(context) }
 
     val capturing = connected && enabledInSettings && consent
     val indicatorColor = when {

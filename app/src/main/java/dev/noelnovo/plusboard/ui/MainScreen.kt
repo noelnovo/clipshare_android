@@ -1,8 +1,5 @@
 package dev.noelnovo.plusboard.ui
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +50,7 @@ import dev.noelnovo.plusboard.state.DiscoveredDevice
 import dev.noelnovo.plusboard.state.WifiDirectPeer
 import dev.noelnovo.plusboard.ui.history.HistorySectionHeader
 import dev.noelnovo.plusboard.ui.history.historyItems
+import dev.noelnovo.plusboard.util.AndroidSettings
 import dev.noelnovo.plusboard.util.HostUtil
 import dev.noelnovo.plusboard.util.rememberNetworkState
 
@@ -317,14 +315,7 @@ private fun ErrorCard(error: String, onOpenHelp: (HelpTopic?) -> Unit, onOpenSet
                         TextButton(onClick = onOpenSettings, colors = buttonColors) { Text("Open settings") }
                     ErrorHint.Action.OPEN_APP_PERMISSIONS ->
                         TextButton(
-                            onClick = {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.fromParts("package", context.packageName, null),
-                                    )
-                                )
-                            },
+                            onClick = { AndroidSettings.openAppDetails(context) },
                             colors = buttonColors,
                         ) { Text("Open Android settings") }
                     else -> Unit
