@@ -3,7 +3,7 @@
     <string name="app_name">Plusboard</string>
     <string name="tile_label">Plusboard</string>
     <string name="accessibility_label">Plusboard background capture</string>
-    <string name="accessibility_desc">Watches for copies you make in any app and syncs them to your desktop. Only pushes while Plusboard is connected. Enable this to sync copies made outside the Plusboard app on Android 10+.</string>
+    <string name="accessibility_desc">Notices when you copy something in another app. It reads the text you select and the text or images you copy, and sends what you copy to the devices you connected, even when Plusboard is closed or not in use. This can include private things, such as a password or a code. It does not record what you type, and nothing is sent to the developer.</string>
     <string name="nav_main">Main</string>
     <string name="nav_capture">Capture</string>
     <string name="nav_logs">Logs</string>
