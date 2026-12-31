@@ -116,8 +116,8 @@ suffix such as `-alpha` are marked as pre-releases.
 To cut a release, set `App.VERSION` in `Constants.kt`, merge to `main`, then push a matching tag:
 
 ```bash
-git tag -a v1.5.1-alpha -m "Plusboard 1.5.1-alpha" origin/main
-git push origin v1.5.1-alpha
+git tag -a v1.6.0-alpha -m "Plusboard 1.6.0-alpha" origin/main
+git push origin v1.6.0-alpha
 ```
 
 The `Release` workflow checks the tag against `App.VERSION`, runs the unit tests, builds the APK,
@@ -130,8 +130,9 @@ ClipShare and pair again. Both ends need the Plusboard version: they do not find
 
 ## Running
 
-Install the APK on your device and open the app. On first launch it will ask for notification
-permission (needed for the background sync service). Then either:
+Install the APK on your device and open the app. The first launch offers a short tutorial, which
+ends with a test of the connection. Android asks for the notification permission when you turn on the
+sync. Without the tutorial, either:
 
 1. Tap a discovered device from the list to connect, or
 2. Enter the server's address manually in **Settings** (leave it empty to rely on discovery).

@@ -66,17 +66,12 @@ class MainActivity : ComponentActivity() {
 
     private var pendingSyncStart = false
 
-    private val notifPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-
-    private val wifiPermission = registerForActivityResult(
+    private val syncPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
+    ) {
         if (pendingSyncStart) {
-            val shouldStart = result.values.all { it }
             pendingSyncStart = false
-            if (shouldStart) {
+            if (missing(wifiDirectPermission).isEmpty()) {
                 AppState.restartSync(this)
             } else {
                 AppState.onError(Constants.WifiDirect.PERMISSION_DENIED)
@@ -91,12 +86,6 @@ class MainActivity : ComponentActivity() {
         AppState.loadHistory(this)
         AppState.setAppMode(Prefs.appMode(this))
         handleCertIntent(intent)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         setContent {
             PlusboardTheme {
@@ -128,24 +117,47 @@ class MainActivity : ComponentActivity() {
         getSystemService(NotificationManager::class.java)?.cancel(Constants.Notification.CERT_ID)
     }
 
-    private fun requestWifiDirectPermissions(): Boolean {
-        val permissions = buildList {
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            else add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (permissions.isNotEmpty()) {
-            pendingSyncStart = true
-            wifiPermission.launch(permissions.toTypedArray())
-            return false
-        }
-        return true
+    private val wifiDirectPermission =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.NEARBY_WIFI_DEVICES
+        else Manifest.permission.ACCESS_FINE_LOCATION
+
+    private fun missing(vararg permissions: String): List<String> = permissions.filter {
+        ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
     }
 
-    /** Starts the sync, or restarts it with the current settings, once Android allows it. */
+    /**
+     * Starts the sync, or restarts it with the current settings. Asks for what
+     * Android needs at this point: Wi-Fi Direct cannot start without its
+     * permission, but the notification is optional.
+     */
     private fun startOrRestartSync() {
-        if (!Prefs.wifiDirectEnabled(this) || requestWifiDirectPermissions()) AppState.restartSync(this)
+        val needed = if (Prefs.wifiDirectEnabled(this)) missing(wifiDirectPermission) else emptyList()
+        val optional = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            missing(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            emptyList()
+        }
+        if (needed.isEmpty()) AppState.restartSync(this) else pendingSyncStart = true
+        // Android shows one request at a time, so they go together.
+        if (needed.isNotEmpty() || optional.isNotEmpty()) {
+            syncPermissions.launch((needed + optional).toTypedArray())
+        }
+    }
+
+    private fun connectWifiDirect(peer: WifiDirectPeer) {
+        val certs = CertStore.clientCerts(this)
+        val selected = Prefs.wifiDirectCertId(this, peer.address, peer.name)
+        val service = AppState.service
+        when {
+            service == null -> AppState.onError("Start sync first")
+            certs.isEmpty() -> AppState.onError("No client certificate. Import one in Settings.")
+            selected != null && certs.any { it.id == selected } -> service.connectToWifiDirectPeer(peer)
+            certs.size == 1 -> {
+                Prefs.setWifiDirectCertId(this, peer.address, peer.name, certs[0].id)
+                service.connectToWifiDirectPeer(peer)
+            }
+            else -> AppState.onCertificateRequired(peer)
+        }
     }
 
     /** What covers the whole app. The screens stay behind, with their unsaved changes. */
@@ -235,22 +247,7 @@ class MainActivity : ComponentActivity() {
                             AppState.startSync(context)
                         }
                     },
-                    onConnectWifiDirect = { peer ->
-                        val certs = CertStore.clientCerts(context)
-                        val selected = Prefs.wifiDirectCertId(context, peer.address, peer.name)
-                        val svc = AppState.service
-                        when {
-                            svc == null -> AppState.onError("Start sync first")
-                            certs.isEmpty() -> AppState.onError("No client certificate. Import one in Settings.")
-                            selected != null && certs.any { it.id == selected } ->
-                                svc.connectToWifiDirectPeer(peer)
-                            certs.size == 1 -> {
-                                Prefs.setWifiDirectCertId(context, peer.address, peer.name, certs[0].id)
-                                svc.connectToWifiDirectPeer(peer)
-                            }
-                            else -> AppState.onCertificateRequired(peer)
-                        }
-                    },
+                    onConnectWifiDirect = ::connectWifiDirect,
                     onWaitForPeers = {
                         AppState.service?.waitForWifiDirectPeers()
                     },
@@ -280,18 +277,27 @@ class MainActivity : ComponentActivity() {
                 onStartTutorial = { overlay = Overlay.TUTORIAL },
             )
             Overlay.TUTORIAL -> TutorialScreen(
+                onStartSync = {
+                    Prefs.setOnboardingDone(context)
+                    settingsVersion++
+                    startOrRestartSync()
+                },
+                onConnectWifiDirect = ::connectWifiDirect,
+                onOpenHelp = { topic ->
+                    Prefs.setOnboardingDone(context)
+                    openHelp(topic)
+                },
                 onSkip = {
                     Prefs.setOnboardingDone(context)
                     // A certificate may have been imported before skipping.
                     settingsVersion++
                     overlay = Overlay.NONE
                 },
-                onFinish = { start ->
+                onFinish = {
                     Prefs.setOnboardingDone(context)
                     settingsVersion++
                     overlay = Overlay.NONE
                     scope.launch { pagerState.scrollToPage(AppScreen.Main.index(logsEnabled)) }
-                    if (start || AppState.running.value) startOrRestartSync()
                 },
             )
         }

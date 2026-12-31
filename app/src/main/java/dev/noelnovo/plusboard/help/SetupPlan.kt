@@ -7,12 +7,12 @@ import dev.noelnovo.plusboard.settings.Prefs
 /** What the user wants to connect this phone to. */
 enum class OtherDevice(val label: String, val detail: String) {
     WINDOWS("A Windows computer", "This phone connects to it"),
-    LINUX("A Linux computer", "This phone connects to it"),
+    LINUX("A Linux computer", "You know what you are doing"),
     PHONE_AS_SERVER("Another phone, which is the main one", "This phone connects to it"),
     PHONE_AS_CLIENT("Another phone, and this is the main one", "The other phone connects to this one"),
 }
 
-enum class SetupStep { WELCOME, DEVICE, NETWORK, ENCRYPTION, PREPARE, PAIR, DONE }
+enum class SetupStep { WELCOME, DEVICE, LINUX, INSTALL, NETWORK, ENCRYPTION, PREPARE, PAIR, DONE, TRY }
 
 /** The answers of the first-run tutorial, and the settings that follow from them. */
 data class SetupPlan(
@@ -36,12 +36,23 @@ data class SetupPlan(
             else -> Prefs.APP_MODE_CLIENT
         }
 
-    /** The questions that still make sense after the answers so far. */
-    fun steps(): List<SetupStep> = SetupStep.entries.filter { step ->
-        when (step) {
-            SetupStep.ENCRYPTION -> !wifiDirect
-            SetupStep.PAIR -> encrypted
-            else -> true
+    /**
+     * The steps that still make sense after the answers so far. Windows is
+     * installed first, because its installer asks the same and shows the QR code.
+     */
+    fun steps(): List<SetupStep> {
+        val linux = device == OtherDevice.LINUX
+        val windows = device == OtherDevice.WINDOWS
+        return SetupStep.entries.filter { step ->
+            when (step) {
+                SetupStep.WELCOME, SetupStep.DEVICE -> true
+                SetupStep.LINUX -> linux
+                SetupStep.INSTALL -> windows
+                SetupStep.ENCRYPTION -> !linux && !wifiDirect
+                SetupStep.PREPARE -> !linux && !windows
+                SetupStep.PAIR -> !linux && encrypted
+                else -> !linux
+            }
         }
     }
 
@@ -60,7 +71,8 @@ data class SetupPlan(
             }
             Prefs.APP_MODE_SERVER -> Prefs.setServerTlsEnabled(context, encrypted)
             else -> {
-                Prefs.setTlsEnabled(context, encrypted)
+                // Linux users were not asked.
+                if (device != OtherDevice.LINUX) Prefs.setTlsEnabled(context, encrypted)
                 Prefs.setDiscoveryEnabled(context, true)
                 Prefs.setConnectionMode(context, Prefs.MODE_DISCOVER)
             }
