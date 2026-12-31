@@ -101,10 +101,16 @@ object AppState {
      * In client mode this means the WebSocket connection is up.
      * In server mode this means at least one client is connected — the server
      * being "running" is not enough, as nobody would receive the content yet.
+     * In Wi-Fi Direct mode this phone can be either of them.
      */
     val hasActivePeers: Boolean
-        get() = _connected.value &&
-            (_appMode.value != Prefs.APP_MODE_SERVER || _serverClientCount.value > 0)
+        get() = hasPeers(_appMode.value, _connected.value, _serverClientCount.value)
+
+    fun hasPeers(mode: String, connected: Boolean, clients: Int): Boolean = when (mode) {
+        Prefs.APP_MODE_SERVER -> connected && clients > 0
+        Prefs.APP_MODE_WIFI_DIRECT -> connected || clients > 0
+        else -> connected
+    }
 
     private val _accessibilityConnected = MutableStateFlow(false)
 
@@ -126,6 +132,7 @@ object AppState {
         _starting.value = true
         _running.value = true
         _status.value = "Starting..."
+        _lastError.value = null
         Log.i("AppState", "startSync")
         ctx.startForegroundService(Intent(ctx, SyncService::class.java))
     }
@@ -247,6 +254,12 @@ object AppState {
             _status.value = "Error: $msg"
         }
         if (msg != null) Log.e("AppState", "error: $msg")
+    }
+
+    /** A connection attempt failed. The app keeps trying, so the status stays as it is. */
+    fun onConnectFailed(reason: String) {
+        _lastError.value = reason
+        Log.w("AppState", "connect failed: $reason")
     }
 
     fun onServerStarted(port: Int) {

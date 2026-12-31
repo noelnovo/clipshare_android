@@ -11,12 +11,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -24,27 +26,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import dev.noelnovo.plusboard.certs.CertStore
 import dev.noelnovo.plusboard.clipboard.ClipboardPusher
+import dev.noelnovo.plusboard.help.HelpTopic
 import dev.noelnovo.plusboard.logs.Log
 import dev.noelnovo.plusboard.settings.Prefs
 import dev.noelnovo.plusboard.state.AppState
 import dev.noelnovo.plusboard.state.WifiDirectPeer
 import dev.noelnovo.plusboard.ui.CertificatePickerDialog
+import dev.noelnovo.plusboard.ui.NavHelpIcon
 import dev.noelnovo.plusboard.ui.NavSaveIcon
+import dev.noelnovo.plusboard.ui.help.HelpScreen
+import dev.noelnovo.plusboard.ui.help.TutorialScreen
 import dev.noelnovo.plusboard.ui.navigation.AppBottomBar
 import dev.noelnovo.plusboard.ui.navigation.AppNavigationHost
 import dev.noelnovo.plusboard.ui.navigation.AppScreen
+import dev.noelnovo.plusboard.ui.navigation.AppSideBar
 import dev.noelnovo.plusboard.ui.navigation.index
 import dev.noelnovo.plusboard.ui.theme.PlusboardTheme
 import dev.noelnovo.plusboard.util.Constants
@@ -53,17 +66,16 @@ class MainActivity : ComponentActivity() {
 
     private var pendingSyncStart = false
 
-    private val notifPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
-
-    private val wifiPermission = registerForActivityResult(
+    private val syncPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
+    ) {
         if (pendingSyncStart) {
-            val shouldStart = result.values.all { it }
             pendingSyncStart = false
-            if (shouldStart) AppState.startSync(this)
+            if (missing(wifiDirectPermission).isEmpty()) {
+                AppState.restartSync(this)
+            } else {
+                AppState.onError(Constants.WifiDirect.PERMISSION_DENIED)
+            }
         }
     }
 
@@ -74,12 +86,6 @@ class MainActivity : ComponentActivity() {
         AppState.loadHistory(this)
         AppState.setAppMode(Prefs.appMode(this))
         handleCertIntent(intent)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         setContent {
             PlusboardTheme {
@@ -111,20 +117,51 @@ class MainActivity : ComponentActivity() {
         getSystemService(NotificationManager::class.java)?.cancel(Constants.Notification.CERT_ID)
     }
 
-    private fun requestWifiDirectPermissions(): Boolean {
-        val permissions = buildList {
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            else add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (permissions.isNotEmpty()) {
-            pendingSyncStart = true
-            wifiPermission.launch(permissions.toTypedArray())
-            return false
-        }
-        return true
+    private val wifiDirectPermission =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.NEARBY_WIFI_DEVICES
+        else Manifest.permission.ACCESS_FINE_LOCATION
+
+    private fun missing(vararg permissions: String): List<String> = permissions.filter {
+        ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
     }
+
+    /**
+     * Starts the sync, or restarts it with the current settings. Asks for what
+     * Android needs at this point: Wi-Fi Direct cannot start without its
+     * permission, but the notification is optional.
+     */
+    private fun startOrRestartSync() {
+        val needed = if (Prefs.wifiDirectEnabled(this)) missing(wifiDirectPermission) else emptyList()
+        val optional = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            missing(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            emptyList()
+        }
+        if (needed.isEmpty()) AppState.restartSync(this) else pendingSyncStart = true
+        // Android shows one request at a time, so they go together.
+        if (needed.isNotEmpty() || optional.isNotEmpty()) {
+            syncPermissions.launch((needed + optional).toTypedArray())
+        }
+    }
+
+    private fun connectWifiDirect(peer: WifiDirectPeer) {
+        val certs = CertStore.clientCerts(this)
+        val selected = Prefs.wifiDirectCertId(this, peer.address, peer.name)
+        val service = AppState.service
+        when {
+            service == null -> AppState.onError("Start sync first")
+            certs.isEmpty() -> AppState.onError("No client certificate. Import one in Settings.")
+            selected != null && certs.any { it.id == selected } -> service.connectToWifiDirectPeer(peer)
+            certs.size == 1 -> {
+                Prefs.setWifiDirectCertId(this, peer.address, peer.name, certs[0].id)
+                service.connectToWifiDirectPeer(peer)
+            }
+            else -> AppState.onCertificateRequired(peer)
+        }
+    }
+
+    /** What covers the whole app. The screens stay behind, with their unsaved changes. */
+    private enum class Overlay { NONE, HELP, TUTORIAL }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -135,10 +172,23 @@ class MainActivity : ComponentActivity() {
         val pagerState = rememberPagerState(pageCount = { screens.size })
         val scope = rememberCoroutineScope()
         var saveSettings by remember { mutableStateOf<(() -> Unit)?>(null) }
+        var overlay by rememberSaveable {
+            mutableStateOf(if (Prefs.onboardingNeeded(context)) Overlay.TUTORIAL else Overlay.NONE)
+        }
+        var helpTopic by rememberSaveable { mutableStateOf<HelpTopic?>(null) }
+        var settingsVersion by rememberSaveable { mutableIntStateOf(0) }
+        val openHelp: (HelpTopic?) -> Unit = { topic ->
+            helpTopic = topic
+            overlay = Overlay.HELP
+        }
         val pendingCertPeer by AppState.pendingCertPeer.collectAsState()
 
         val currentPage = pagerState.currentPage.coerceAtMost(screens.lastIndex)
         val currentScreen = screens[currentPage]
+        val wide = LocalConfiguration.current.screenWidthDp >= SIDE_BAR_MIN_WIDTH_DP
+        val selectScreen: (AppScreen) -> Unit = { screen ->
+            scope.launch { pagerState.animateScrollToPage(screens.indexOf(screen)) }
+        }
 
         // When the Logs screen is removed (advanced toggle), land on a valid page.
         LaunchedEffect(screens.size) {
@@ -152,10 +202,16 @@ class MainActivity : ComponentActivity() {
         }
 
         Scaffold(
+            // Screen readers must not reach what the help or the tutorial covers.
+            modifier = if (overlay == Overlay.NONE) Modifier else Modifier.clearAndSetSemantics {},
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(currentScreen.titleRes)) },
                     actions = {
+                        IconButton(
+                            onClick = { openHelp(null) },
+                            modifier = Modifier.semantics { contentDescription = "Help" },
+                        ) { NavHelpIcon() }
                         if (currentScreen == AppScreen.Settings) {
                             Button(
                                 onClick = { saveSettings?.invoke() },
@@ -171,60 +227,77 @@ class MainActivity : ComponentActivity() {
                 )
             },
             bottomBar = {
-                AppBottomBar(
-                    selected = currentScreen,
+                if (!wide) AppBottomBar(currentScreen, screens, selectScreen)
+            }
+        ) { padding ->
+            Row(Modifier.padding(padding)) {
+                if (wide) AppSideBar(currentScreen, screens, selectScreen)
+                AppNavigationHost(
+                    context = context,
                     screens = screens,
-                    onSelect = { screen ->
-                        scope.launch { pagerState.animateScrollToPage(screens.indexOf(screen)) }
+                    pagerState = pagerState,
+                    padding = PaddingValues(),
+                    saveSettings = { saveSettings = it },
+                    onPushText = { text -> AppState.service?.send(text) },
+                    onConnectTo = { device ->
+                        val svc = AppState.service
+                        if (svc != null) svc.switchTo(device.host, device.port, device.tls) else {
+                            Prefs.setServerHost(context, device.host)
+                            Prefs.setServerPort(context, device.port)
+                            AppState.startSync(context)
+                        }
+                    },
+                    onConnectWifiDirect = ::connectWifiDirect,
+                    onWaitForPeers = {
+                        AppState.service?.waitForWifiDirectPeers()
+                    },
+                    onToggle = {
+                        if (AppState.running.value) {
+                            AppState.stopSync(context)
+                        } else {
+                            startOrRestartSync()
+                        }
+                    },
+                    onClearHistory = { AppState.clearHistory(context) },
+                    onOpenHelp = openHelp,
+                    onOpenSettings = { selectScreen(AppScreen.Settings) },
+                    settingsVersion = settingsVersion,
+                    onSettingsBack = {
+                        scope.launch { pagerState.animateScrollToPage(AppScreen.Main.index(logsEnabled)) }
                     },
                 )
             }
-        ) { padding ->
-            AppNavigationHost(
-                context = context,
-                screens = screens,
-                pagerState = pagerState,
-                padding = padding,
-                saveSettings = { saveSettings = it },
-                onPushText = { text -> AppState.service?.send(text) },
-                onConnectTo = { device ->
-                    val svc = AppState.service
-                    if (svc != null) svc.switchTo(device.host, device.port, device.tls) else {
-                        Prefs.setServerHost(context, device.host)
-                        Prefs.setServerPort(context, device.port)
-                        AppState.startSync(context)
-                    }
+        }
+
+        when (overlay) {
+            Overlay.NONE -> Unit
+            Overlay.HELP -> HelpScreen(
+                initialTopic = helpTopic,
+                onClose = { overlay = Overlay.NONE },
+                onStartTutorial = { overlay = Overlay.TUTORIAL },
+            )
+            Overlay.TUTORIAL -> TutorialScreen(
+                onStartSync = {
+                    Prefs.setOnboardingDone(context)
+                    settingsVersion++
+                    startOrRestartSync()
                 },
-                onConnectWifiDirect = { peer ->
-                    val certs = CertStore.clientCerts(context)
-                    val selected = Prefs.wifiDirectCertId(context, peer.address, peer.name)
-                    val svc = AppState.service
-                    when {
-                        svc == null -> AppState.onError("Start sync first")
-                        certs.isEmpty() -> AppState.onError("No client certificate. Import one in Settings.")
-                        selected != null && certs.any { it.id == selected } ->
-                            svc.connectToWifiDirectPeer(peer)
-                        certs.size == 1 -> {
-                            Prefs.setWifiDirectCertId(context, peer.address, peer.name, certs[0].id)
-                            svc.connectToWifiDirectPeer(peer)
-                        }
-                        else -> AppState.onCertificateRequired(peer)
-                    }
+                onConnectWifiDirect = ::connectWifiDirect,
+                onOpenHelp = { topic ->
+                    Prefs.setOnboardingDone(context)
+                    openHelp(topic)
                 },
-                onWaitForPeers = {
-                    AppState.service?.waitForWifiDirectPeers()
+                onSkip = {
+                    Prefs.setOnboardingDone(context)
+                    // A certificate may have been imported before skipping.
+                    settingsVersion++
+                    overlay = Overlay.NONE
                 },
-                onToggle = {
-                    if (AppState.running.value) {
-                        AppState.stopSync(context)
-                    } else {
-                        val permissionsReady = !Prefs.wifiDirectEnabled(context) || requestWifiDirectPermissions()
-                        if (permissionsReady) AppState.startSync(context)
-                    }
-                },
-                onClearHistory = { AppState.clearHistory(context) },
-                onSettingsBack = {
-                    scope.launch { pagerState.animateScrollToPage(AppScreen.Main.index(logsEnabled)) }
+                onFinish = {
+                    Prefs.setOnboardingDone(context)
+                    settingsVersion++
+                    overlay = Overlay.NONE
+                    scope.launch { pagerState.scrollToPage(AppScreen.Main.index(logsEnabled)) }
                 },
             )
         }
@@ -271,5 +344,9 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         ClipboardPusher.stop(this)
         AppState.appInForeground = false
+    }
+
+    private companion object {
+        const val SIDE_BAR_MIN_WIDTH_DP = 600
     }
 }

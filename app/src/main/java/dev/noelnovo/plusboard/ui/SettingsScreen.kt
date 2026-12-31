@@ -2,6 +2,7 @@ package dev.noelnovo.plusboard.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -488,6 +489,13 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
                         emptyHint = "Import a host's certificate/key before connecting.",
                     )
                 }
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Constants.App.PRIVACY_POLICY_URL)))
+                        }
+                    },
+                ) { Text("Privacy policy") }
             }
         } else {
             Column(
@@ -626,7 +634,7 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
                 }
                 SwitchRow(
                     title = "Verify hostname",
-                    subtitle = "Turn on if the device private IP address changes frequently. Turn off if this device will always work in the same network.",
+                    subtitle = "Also check that the server's certificate is for its current address. Turn off if the address changes, for example when you switch networks.",
                     checked = verifyHostname,
                     onCheckedChange = { verifyHostname = it },
                 )
@@ -747,7 +755,7 @@ fun SettingsScreen(context: Context, onBack: () -> Unit, registerSave: (() -> Un
 }
 
 @Composable
-private fun ServerClientCertQrDialog(context: Context, onDismiss: () -> Unit) {
+internal fun ServerClientCertQrDialog(context: Context, onDismiss: () -> Unit) {
     val content = remember { QrCodes.clientCertQrContent(context) }
     val bitmap = remember(content) { content?.let { QrCodes.encode(it, 1024) } }
     Dialog(

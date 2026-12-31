@@ -54,6 +54,8 @@ object Prefs {
     private const val KEY_CLIENT_CERTS = "client_certs"
     private const val KEY_TRUSTED_CAS = "trusted_cas"
     private const val KEY_VERIFY_HOSTNAME = "verify_hostname"
+    private const val KEY_CAPTURE_CONSENT = "capture_consent"
+    private const val KEY_ONBOARDING_DONE = "onboarding_done"
     private const val KEY_LOGS_ENABLED = "logs_enabled"
     private const val KEY_WIFI_DIRECT = "wifi_direct_enabled"
     private const val KEY_WIFI_DIRECT_PEER_NAME = "wifi_direct_peer_name"
@@ -288,6 +290,28 @@ object Prefs {
 
     fun setVerifyHostname(ctx: Context, value: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_VERIFY_HOSTNAME, value).apply()
+
+    /** True once the user agreed to the background capture disclosure. */
+    fun captureConsent(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_CAPTURE_CONSENT, false)
+
+    fun setCaptureConsent(ctx: Context, value: Boolean) =
+        prefs(ctx).edit().putBoolean(KEY_CAPTURE_CONSENT, value).apply()
+
+    /**
+     * True until the first-run tutorial is finished or skipped. People who
+     * already changed a setting before the tutorial existed do not see it. The
+     * answer is stored at once, because the tutorial itself saves settings.
+     */
+    fun onboardingNeeded(ctx: Context): Boolean {
+        val p = prefs(ctx)
+        if (!p.contains(KEY_ONBOARDING_DONE)) {
+            p.edit().putBoolean(KEY_ONBOARDING_DONE, p.all.isNotEmpty()).apply()
+        }
+        return !p.getBoolean(KEY_ONBOARDING_DONE, false)
+    }
+
+    fun setOnboardingDone(ctx: Context) =
+        prefs(ctx).edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
 
     fun setLogsEnabled(ctx: Context, value: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_LOGS_ENABLED, value).apply()

@@ -190,4 +190,19 @@ class PrefsTest {
         assertNull(Prefs.wifiDirectCertId(ctx, "mac-2", "other"))
         assertEquals("cert-other", Prefs.wifiDirectCertId(ctx, "mac-3", "keep"))
     }
+
+    @Test
+    fun tutorialIsNeededUntilItIsDoneEvenIfItSavedSettings() {
+        assertTrue(Prefs.onboardingNeeded(ctx))
+        Prefs.setAppMode(ctx, Prefs.APP_MODE_SERVER)
+        assertTrue(Prefs.onboardingNeeded(ctx))
+        Prefs.setOnboardingDone(ctx)
+        assertFalse(Prefs.onboardingNeeded(ctx))
+    }
+
+    @Test
+    fun tutorialIsNotShownToPeopleWhoAlreadyHaveSettings() {
+        Prefs.setDeviceName(ctx, "Pixel")
+        assertFalse(Prefs.onboardingNeeded(ctx))
+    }
 }

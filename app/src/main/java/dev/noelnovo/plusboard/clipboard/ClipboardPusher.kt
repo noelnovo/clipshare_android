@@ -1,9 +1,12 @@
 package dev.noelnovo.plusboard.clipboard
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import dev.noelnovo.plusboard.logs.Log
 import dev.noelnovo.plusboard.settings.Prefs
+import dev.noelnovo.plusboard.state.AppState
 import dev.noelnovo.plusboard.util.Constants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,38 +27,36 @@ import kotlinx.coroutines.launch
  * accessibility service, so the same copy is never sent twice even when the app
  * moves between foreground and background. Writing received content back into
  * the clipboard is the job of [ClipboardWriter].
+ *
+ * Android 12+ tells the user each time an app reads a clip that comes from
+ * another app. So the content is only read when there is a device to send it to;
+ * whether the clip is new is known from its description, which Android allows
+ * without a notice.
  */
 object ClipboardPusher {
 
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var scope: CoroutineScope? = null
 
-    /** Fingerprint of the last clip handled, so the poll loop stays quiet when
-     * the clipboard has not changed (avoids flooding the logs every 700 ms). */
+    /** When the last clip handled was copied, so that each one is read once. */
     @Volatile
-    private var lastSeenKey: String? = null
+    private var lastSeenAt: Long? = null
 
     fun start(context: Context) {
         if (scope != null) return
         val cm = ClipboardWriter.manager(context)
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope = s
-        // Seed with the current clipboard so it is not re-pushed when the app
-        // comes to the foreground; only NEW copies are sent.
-        currentText(cm, context)?.let {
-            ClipboardDedup.claim(it.toByteArray(Charsets.UTF_8))
-            lastSeenKey = "text:$it"
-        }
         Log.i("ClipboardPusher", "started")
 
         listener = ClipboardManager.OnPrimaryClipChangedListener {
-            s.launch { handleChange(context, cm) }
+            s.launch { handleChange(context, cm.primaryClipDescription, cm::getPrimaryClip) }
         }
         cm.addPrimaryClipChangedListener(listener)
 
         s.launch {
             while (isActive) {
-                handleChange(context, cm)
+                handleChange(context, cm.primaryClipDescription, cm::getPrimaryClip)
                 delay(Prefs.clipboardPollMs(context))
             }
         }
@@ -71,17 +72,13 @@ object ClipboardPusher {
     }
 
     @Synchronized
-    private fun handleChange(context: Context, cm: ClipboardManager) {
-        val payload = ClipboardSender.payloadOf(context, cm.primaryClip) ?: return
-        // Poll loop runs frequently; keep it quiet while the clip is unchanged.
-        if (payload.fingerprint == lastSeenKey) return
-        lastSeenKey = payload.fingerprint
-        payload.send(context)
-    }
-
-    private fun currentText(cm: ClipboardManager, context: Context): String? {
-        val clip = cm.primaryClip?.takeIf { it.itemCount > 0 } ?: return null
-        if (clip.description.label?.toString() == Constants.Clipboard.INTERNAL_CLIP_LABEL) return null
-        return clip.getItemAt(0).coerceToText(context)?.toString()
+    internal fun handleChange(context: Context, description: ClipDescription?, read: () -> ClipData?) {
+        if (description == null) return
+        if (description.timestamp == lastSeenAt) return
+        // Also without a device: a clip copied before connecting is not sent later.
+        lastSeenAt = description.timestamp
+        if (description.label?.toString() == Constants.Clipboard.INTERNAL_CLIP_LABEL) return
+        if (!AppState.hasActivePeers) return
+        ClipboardSender.payloadOf(context, read())?.send(context)
     }
 }

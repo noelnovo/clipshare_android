@@ -74,6 +74,8 @@ desktop daemon and several phones can all join the same server.
 - **Wi-Fi Direct** — direct Android-to-Android and Android-to-Windows sharing without a router
 - **Foreground service** — keeps the connection alive and writes incoming clipboard content in the
   background
+- **Tutorial and help** — a few questions set the app up on the first launch, encryption included. The
+  question mark at the top opens the help, and errors come with something to try
 - **Quick Settings tile** — toggle sync from the notification shade
 - **Manual connect** — fall back to entering a host and port by hand
 - **Clipboard history** — recent items are stored locally and shown in the app (clearable)
@@ -97,7 +99,7 @@ desktop daemon and several phones can all join the same server.
 
 ## Building
 
-Requires JDK 17 and the Android SDK (compileSdk 36).
+Requires JDK 21 and the Android SDK (compileSdk 36).
 
 ```bash
 ./gradlew assembleDebug
@@ -114,12 +116,13 @@ suffix such as `-alpha` are marked as pre-releases.
 To cut a release, set `App.VERSION` in `Constants.kt`, merge to `main`, then push a matching tag:
 
 ```bash
-git tag -a v1.3.0-alpha -m "Plusboard 1.3.0-alpha" origin/main
-git push origin v1.3.0-alpha
+git tag -a v1.6.0-alpha -m "Plusboard 1.6.0-alpha" origin/main
+git push origin v1.6.0-alpha
 ```
 
 The `Release` workflow checks the tag against `App.VERSION`, runs the unit tests, builds the APK,
-signs it with the key in Vault, verifies the signing certificate and publishes it with a checksum. The version code comes
+signs it with the key in Vault, verifies the signing certificate and publishes it with a checksum.It also signs an app bundle for Google Play and keeps it for 30 days as the `google-play-bundle`
+artifact of the run. Google Play gets that same bundle, uploaded by hand. The version code comes
 from the numeric part only (`1.2.3` is `10203`), so raise the patch number for every release.
 
 The app was called ClipShare up to 1.2.2-alpha. Android treats Plusboard as a different app, so uninstall
@@ -127,8 +130,9 @@ ClipShare and pair again. Both ends need the Plusboard version: they do not find
 
 ## Running
 
-Install the APK on your device and open the app. On first launch it will ask for notification
-permission (needed for the background sync service). Then either:
+Install the APK on your device and open the app. The first launch offers a short tutorial, which
+ends with a test of the connection. Android asks for the notification permission when you turn on the
+sync. Without the tutorial, either:
 
 1. Tap a discovered device from the list to connect, or
 2. Enter the server's address manually in **Settings** (leave it empty to rely on discovery).
@@ -163,6 +167,11 @@ An optional `?token=` query parameter is appended when a token is configured.
 - Logs and clipboard history are stored locally and trimmed to stay within configurable size
   limits (logs in Settings → Advanced; history in Settings → History).
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build the
+app and how a change gets in.
+
 ## License
 
-Not specified yet.
+[MIT](LICENSE)
