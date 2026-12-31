@@ -27,21 +27,27 @@ class SetupPlanTest {
     }
 
     @Test
-    fun plainClientSkipsPairing() {
-        val plan = SetupPlan(OtherDevice.WINDOWS, sameNetwork = true, wantsEncryption = false)
-        assertFalse(SetupStep.PAIR in plan.steps())
+    fun windowsOnTheSameNetworkIsAnEncryptedClient() {
+        val plan = SetupPlan(OtherDevice.WINDOWS)
+        assertEquals(listOf(SetupStep.DEVICE, SetupStep.NETWORK, SetupStep.CONNECT, SetupStep.TRY), plan.steps())
         plan.apply(ctx)
         assertEquals(Prefs.APP_MODE_CLIENT, Prefs.appMode(ctx))
-        assertFalse(Prefs.tlsEnabled(ctx))
+        assertTrue(Prefs.tlsEnabled(ctx))
         assertFalse(ServerCertManager.hasCerts(ctx))
     }
 
     @Test
-    fun wifiDirectIsAlwaysEncryptedAndDoesNotAsk() {
-        val plan = SetupPlan(OtherDevice.WINDOWS, sameNetwork = false, wantsEncryption = false)
-        assertFalse(SetupStep.ENCRYPTION in plan.steps())
-        assertTrue(SetupStep.PAIR in plan.steps())
-        plan.apply(ctx)
+    fun encryptionCanBeLeftOut() {
+        SetupPlan(OtherDevice.WINDOWS, wantsEncryption = false).apply(ctx)
+        assertFalse(Prefs.tlsEnabled(ctx))
+        SetupPlan(OtherDevice.PHONE, showsCode = true, wantsEncryption = false).apply(ctx)
+        assertEquals(Prefs.APP_MODE_SERVER, Prefs.appMode(ctx))
+        assertFalse(Prefs.serverTlsEnabled(ctx))
+    }
+
+    @Test
+    fun wifiDirectIsAlwaysEncrypted() {
+        SetupPlan(OtherDevice.WINDOWS, sameNetwork = false, wantsEncryption = false).apply(ctx)
         assertEquals(Prefs.APP_MODE_WIFI_DIRECT, Prefs.appMode(ctx))
         assertTrue(Prefs.wifiDirectEnabled(ctx))
         assertTrue(Prefs.tlsEnabled(ctx))
@@ -50,8 +56,8 @@ class SetupPlanTest {
 
     @Test
     fun linuxNeedsNoTutorial() {
-        val plan = SetupPlan(OtherDevice.LINUX, sameNetwork = true, wantsEncryption = false)
-        assertEquals(listOf(SetupStep.WELCOME, SetupStep.DEVICE, SetupStep.LINUX), plan.steps())
+        val plan = SetupPlan(OtherDevice.LINUX, wantsEncryption = false)
+        assertEquals(listOf(SetupStep.DEVICE, SetupStep.LINUX), plan.steps())
         Prefs.setTlsEnabled(ctx, true)
         plan.apply(ctx)
         assertEquals(Prefs.APP_MODE_CLIENT, Prefs.appMode(ctx))
@@ -59,26 +65,17 @@ class SetupPlanTest {
     }
 
     @Test
-    fun windowsIsInstalledBeforeTheQuestions() {
-        val steps = SetupPlan(OtherDevice.WINDOWS, sameNetwork = true, wantsEncryption = true).steps()
-        assertEquals(
-            listOf(
-                SetupStep.WELCOME, SetupStep.DEVICE, SetupStep.INSTALL, SetupStep.NETWORK,
-                SetupStep.ENCRYPTION, SetupStep.PAIR, SetupStep.DONE, SetupStep.TRY,
-            ),
-            steps,
-        )
-    }
-
-    @Test
-    fun encryptedServerCreatesACertificateToShow() {
-        val plan = SetupPlan(OtherDevice.PHONE_AS_CLIENT, sameNetwork = true, wantsEncryption = true)
-        assertTrue(plan.showsCertificate)
+    fun thePhoneThatShowsTheCodeIsTheServer() {
+        val plan = SetupPlan(OtherDevice.PHONE, showsCode = true)
+        assertTrue(plan.hosts)
+        assertTrue(SetupStep.ROLE in plan.steps())
         plan.apply(ctx)
         assertEquals(Prefs.APP_MODE_SERVER, Prefs.appMode(ctx))
         assertTrue(Prefs.serverTlsEnabled(ctx))
         assertTrue(Prefs.serverModeStartedAt(ctx) > 0L)
         assertTrue(ServerCertManager.hasCerts(ctx))
+        assertEquals(Prefs.APP_MODE_CLIENT, plan.copy(showsCode = false).appMode)
+        assertFalse("an old answer does not count for a computer", plan.copy(device = OtherDevice.WINDOWS).hosts)
     }
 
     @Test
@@ -86,7 +83,7 @@ class SetupPlanTest {
         Prefs.setServerHost(ctx, "192.168.1.5")
         Prefs.setServerPort(ctx, 5000)
         Prefs.setToken(ctx, "secret")
-        SetupPlan(OtherDevice.WINDOWS, sameNetwork = true, wantsEncryption = true).apply(ctx)
+        SetupPlan(OtherDevice.WINDOWS).apply(ctx)
         assertEquals("192.168.1.5", Prefs.serverHost(ctx))
         assertEquals(5000, Prefs.serverPort(ctx))
         assertEquals("secret", Prefs.token(ctx))
